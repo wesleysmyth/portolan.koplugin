@@ -48,7 +48,7 @@ function Portolan:addToMainMenu(menu_items)
     if Device:supportsScreensaver() then -- KOReader hides its own sleep screen settings elsewhere, too
         table.insert(items, 2, {
             text = _("Use as sleep screen"),
-            help_text = _("The chart is redrawn in the background after you close a book, and once a day after waking up. Your present sleep screen comes back when you switch this off."),
+            help_text = _("The chart is redrawn in the background after you close a book, and once a day after waking up. KOReader's sleep screen message is switched off for it. Your present sleep screen and the message come back when you switch this off."),
             checked_func = Sleep.is_on,
             callback = function() self:set_sleep_screen(not Sleep.is_on()) end,
         })

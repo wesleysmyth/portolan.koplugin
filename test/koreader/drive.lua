@@ -255,6 +255,15 @@ function stories.sleep()
     check(not Sleep.is_on(), "choosing another one in KOReader switches this one off")
     ui().portolan:freshen() -- as after the next book
     check(G_reader_settings:readSetting("screensaver_type") == "disable" and G_reader_settings:isTrue("screensaver_show_message"), "that choice is left alone, and the message is back, too")
+    G_reader_settings:saveSetting("screensaver_type", "document_cover"):saveSetting("screensaver_document_cover", "/mine.png")
+    ui().portolan:set_sleep_screen(true); wait_until(no_message)
+    G_reader_settings:saveSetting("screensaver_type", "cover")
+    ui().portolan:freshen()
+    check(G_reader_settings:readSetting("screensaver_document_cover") == "/mine.png", "a picture of one's own is still set after a detour", tostring(G_reader_settings:readSetting("screensaver_document_cover")))
+    ui().portolan:set_sleep_screen(true); wait_until(no_message)
+    Sleep.notes:delSetting("before")
+    ui().portolan:set_sleep_screen(false)
+    check(not Sleep.is_on() and G_reader_settings:isTrue("screensaver_show_message"), "with its notes lost, it can still be switched off, and the message is there")
 end
 
 function stories.book()

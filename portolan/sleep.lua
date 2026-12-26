@@ -38,13 +38,13 @@ function Sleep.switch_on()
     G_reader_settings:saveSetting(TYPE, "document_cover"):saveSetting(PICTURE, Sleep.file):makeFalse(MESSAGE):flush()
 end
 
--- Puts back what was there before. Whoever has picked another sleep screen in KOReader since keeps that, and only gets the message back.
+-- Puts back what was there before. Whoever has picked another kind of sleep screen in KOReader since keeps that.
 function Sleep.switch_off()
     local on = Sleep.is_on()
-    local before = notes():readSetting("before") or on and {}
+    local before = notes():readSetting("before") or on and { message = true }
     if not before then return end
-    if on then
-        G_reader_settings:saveSetting(TYPE, before.type or "disable")
+    if on then G_reader_settings:saveSetting(TYPE, before.type or "disable") end
+    if G_reader_settings:readSetting(PICTURE) == Sleep.file then
         if before.picture then G_reader_settings:saveSetting(PICTURE, before.picture) else G_reader_settings:delSetting(PICTURE) end
     end
     if before.message then G_reader_settings:makeTrue(MESSAGE) end

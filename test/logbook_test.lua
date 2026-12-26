@@ -172,3 +172,11 @@ T.test("a time that no calendar knows doesn't cost the other books their chart",
     local book = lib.read()[1]
     T.equal(book.days, 1); T.equal(book.last_day, "2026-03-01")
 end)
+
+T.test("a clock that once stood before 1970 doesn't cost anybody the chart", function()
+    local lib = library()
+    lib.add("Emma", "Jane Austen", { days = {} })
+    lib.days[1] = { id = 1, day = "1969-12-31", seconds = 3600, last = -5000 }
+    lib.add("Kim", "Rudyard Kipling")
+    T.equal(#Logbook.sheets(lib.read(), 32), 2)
+end)

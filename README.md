@@ -36,7 +36,7 @@ No books yet? **Show a sample chart** draws the picture above.
 
 ## Sleep screen
 
-Switch on **Use as sleep screen** in the same menu. The chart is drawn ahead of time, in the background, after you close a book and once a day. Falling asleep takes no longer than with any other picture. When you switch it off, the sleep screen you had before comes back.
+Switch on **Use as sleep screen** in the same menu. The chart is drawn ahead of time, in the background, after you close a book and once a day. Falling asleep takes no longer than with any other picture. KOReader's sleep screen message would cover the chart, so it is switched off meanwhile. When you switch the chart off, the sleep screen you had before comes back, with its message.
 
 This works where KOReader has a sleep screen of its own: Kobo, Kindle (without advertisements), reMarkable, Cervantes and Sony PRS-T. On PocketBook and Android the device looks after that itself, so the menu doesn't offer it there. You can still look at the chart and save it as a picture.
 
@@ -44,7 +44,7 @@ This works where KOReader has a sleep screen of its own: Kobo, Kindle (without a
 
 - The chart is made from KOReader's own reading statistics, so those have to be switched on. Portolan only reads them, and nothing leaves your device.
 - A book gets its island after ten minutes of reading.
-- A book counts as finished when you mark it as finished in KOReader, or when you have reached its end. If its file is gone, nine tenths of the pages are enough.
+- A book counts as finished when you mark it as finished in KOReader, or when you have reached its end. If KOReader no longer knows its file, nine tenths of the pages are enough.
 
 ## Compatibility
 

@@ -21,7 +21,7 @@ function Logbook.books(books, days, states)
         local name = title .. "\n" .. author
         local book = by_name[name]
         if not book then
-            book = { title = title, author = author, on = {}, days = 0, seconds = 0, last = 0, share = 0, entries = {} }
+            book = { title = title, author = author, on = {}, days = 0, seconds = 0, last = -math.huge, share = 0, entries = {} }
             by_name[name], list[#list + 1] = book, book
         end
         book.entries[row.id] = { row = row, last = 0 }
