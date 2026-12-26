@@ -123,7 +123,7 @@ Wreck: a book you put on hold
 
 Books by the same author share a landscape.
 
-Tap an island for its book. Tap the sea to save the picture. Swipe for other years.]]),
+Tap an island for its book. Tap the sea to save the picture and for everything else. Swipe for other years.]]),
     })
 end
 
@@ -131,8 +131,7 @@ function Portolan:save_picture(picture, sheet)
     local folder = G_reader_settings:readSetting("screenshot_dir") or DataStorage:getFullDataDir() .. "/screenshots"
     util.makePath(folder)
     local file = ("%s/Portolan_%s_%s.png"):format(folder:gsub("/$", ""), sheet.year, os.date("%Y-%m-%d_%H%M%S"))
-    picture:writePNG(file)
-    local saved = util.fileExists(file)
+    local saved = Painter.save(picture, file)
     UIManager:show(InfoMessage:new{ text = T(saved and _("Saved as\n%1") or _("Could not save\n%1"), file) })
 end
 
@@ -146,7 +145,8 @@ function Portolan:draw_sleep_screen(pause)
     if #sheets == 0 then return false end
     local map = Painter.paint(sheets[Logbook.front(sheets)], w, h, pause)
     pause(true) -- KOReader saves a picture in one go
-    return Sleep.save(map.picture, mark)
+    if not Sleep.save(map.picture, mark) then error(_("The picture could not be saved. Is there room on the device?"), 0) end
+    return true
 end
 
 function Portolan:set_sleep_screen(on)
@@ -160,11 +160,11 @@ function Portolan:set_sleep_screen(on)
     end
 end
 
--- Redraws the sleep screen in the background if something was read since.
+-- Redraws the sleep screen in the background if something was read since. Once a day anyway: a book may have been marked as finished.
 function Portolan:freshen()
-    if not Sleep.is_on() then return end
+    if not Sleep.is_on() then return Sleep.switch_off() end -- somebody picked another one in KOReader
     Quietly.run("sleep screen", function(pause)
-        if Sleep.is_old(Source.mark()) then self:draw_sleep_screen(pause) end
+        if not Sleep.drawn_today() or Sleep.is_old(Source.mark()) then self:draw_sleep_screen(pause) end
     end)
 end
 

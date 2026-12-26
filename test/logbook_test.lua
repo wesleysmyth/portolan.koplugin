@@ -158,3 +158,17 @@ T.test("the sample chart is one full year that shows every kind of book", functi
     T.ok(kinds.complete and kinds.abandoned and kinds.reading, "all three kinds")
     T.ok(sheets[1].books[#sheets[1].books].current, "the last one is being read")
 end)
+
+T.test("KOReader writes N/A where a book names no author: that is no author, or all such books would share a landscape", function()
+    local lib = library()
+    lib.add("A scanned thing", "N/A")
+    T.equal(lib.read()[1].author, "")
+end)
+
+T.test("a time that no calendar knows doesn't cost the other books their chart", function()
+    local lib = library()
+    local id = lib.add("Emma", "Jane Austen")
+    lib.days[#lib.days + 1] = { id = id, day = nil, seconds = 60, last = 99999999999999 }
+    local book = lib.read()[1]
+    T.equal(book.days, 1); T.equal(book.last_day, "2026-03-01")
+end)

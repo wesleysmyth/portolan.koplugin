@@ -17,7 +17,7 @@ local function tidy(text) return ((text or ""):gsub("[ \t]+", " "):gsub(" ?\n ?"
 function Logbook.books(books, days, states)
     local by_id, by_name, list = {}, {}, {}
     for _, row in ipairs(books) do
-        local title, author = tidy(row.title), tidy(row.authors)
+        local title, author = tidy(row.title), tidy(row.authors ~= "N/A" and row.authors or "") -- KOReader writes N/A for "no author"
         local name = title .. "\n" .. author
         local book = by_name[name]
         if not book then
@@ -29,7 +29,7 @@ function Logbook.books(books, days, states)
     end
     for _, d in ipairs(days) do
         local book = by_id[d.id]
-        if book then
+        if book and d.day then -- a damaged time has no day
             if not book.on[d.day] then book.on[d.day] = true; book.days = book.days + 1 end
             book.seconds = book.seconds + d.seconds
             book.entries[d.id].last = max(book.entries[d.id].last, d.last)

@@ -2,11 +2,12 @@
 -- the picture is drawn ahead of time and KOReader's own setting points to it.
 local DataStorage = require("datastorage")
 local LuaSettings = require("luasettings")
+local Painter = require("portolan/painter")
 local lfs = require("libs/libkoreader-lfs")
 
 local Sleep = {}
 
-local TYPE, PICTURE = "screensaver_type", "screensaver_document_cover"
+local TYPE, PICTURE, MESSAGE = "screensaver_type", "screensaver_document_cover", "screensaver_show_message"
 local folder = DataStorage:getFullDataDir() .. "/portolan"
 Sleep.file = folder .. "/sleep.png"
 
@@ -24,25 +25,31 @@ end
 function Sleep.save(picture, mark)
     lfs.mkdir(folder)
     local fresh = folder .. "/new.png"
-    os.remove(fresh)
-    picture:writePNG(fresh) -- says nothing about success, so look at the file
-    if (lfs.attributes(fresh, "size") or 0) == 0 or not os.rename(fresh, Sleep.file) then return false end
+    if not Painter.save(picture, fresh) or not os.rename(fresh, Sleep.file) then return false end
     notes():saveSetting("mark", mark):saveSetting("day", os.date("%Y-%m-%d")):flush()
     return true
 end
 
+-- KOReader's message ("Sleeping") would cover the middle of the chart, so it goes, too.
 function Sleep.switch_on()
     if Sleep.is_on() then return end
-    notes():saveSetting("before", { type = G_reader_settings:readSetting(TYPE), picture = G_reader_settings:readSetting(PICTURE) }):flush()
-    G_reader_settings:saveSetting(TYPE, "document_cover"):saveSetting(PICTURE, Sleep.file):flush()
+    Sleep.switch_off()
+    notes():saveSetting("before", { type = G_reader_settings:readSetting(TYPE), picture = G_reader_settings:readSetting(PICTURE), message = G_reader_settings:isTrue(MESSAGE) }):flush()
+    G_reader_settings:saveSetting(TYPE, "document_cover"):saveSetting(PICTURE, Sleep.file):makeFalse(MESSAGE):flush()
 end
 
+-- Puts back what was there before. Whoever has picked another sleep screen in KOReader since keeps that, and only gets the message back.
 function Sleep.switch_off()
-    if not Sleep.is_on() then return end
-    local before = notes():readSetting("before") or {}
-    G_reader_settings:saveSetting(TYPE, before.type or "disable")
-    if before.picture then G_reader_settings:saveSetting(PICTURE, before.picture) else G_reader_settings:delSetting(PICTURE) end
+    local on = Sleep.is_on()
+    local before = notes():readSetting("before") or on and {}
+    if not before then return end
+    if on then
+        G_reader_settings:saveSetting(TYPE, before.type or "disable")
+        if before.picture then G_reader_settings:saveSetting(PICTURE, before.picture) else G_reader_settings:delSetting(PICTURE) end
+    end
+    if before.message then G_reader_settings:makeTrue(MESSAGE) end
     G_reader_settings:flush()
+    notes():delSetting("before"):flush()
 end
 
 -- Whether the picture shows less than what has been read by now.

@@ -44,4 +44,15 @@ function Painter.paint(sheet, w, h, pause)
     return map
 end
 
+-- Saves a picture and returns whether it worked. KOReader says nothing when the device is full, so this looks for the end of the file.
+function Painter.save(picture, file)
+    os.remove(file)
+    picture:writePNG(file)
+    local f = io.open(file, "rb")
+    local whole = f ~= nil and f:seek("end", -8) ~= nil and f:read(4) == "IEND"
+    if f then f:close() end
+    if not whole then os.remove(file) end
+    return whole
+end
+
 return Painter

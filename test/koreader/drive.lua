@@ -196,9 +196,30 @@ function stories.sleep()
     picture("asleep")
     os.execute(("compare -metric AE '%s/pictures/asleep.png' '%s' null: 2> '%s/compare.txt'"):format(OUT, Sleep.file, OUT))
     local differ = read(OUT .. "/compare.txt") or "?"
-    check(tonumber(differ:match("^[%d.e+]+")) == 0, "the sleeping screen is the chart, point for point", differ .. " points differ")
+    check(tonumber(differ:match("^[%d.e+]+")) == 0, "the sleeping screen is the chart, point for point, without KOReader's message on it", differ .. " points differ")
     Screensaver:close()
     wait(0.5)
+
+    write("-- no room on the device")
+    local half = { writePNG = function(_, file) local f = io.open(file, "wb"); f:write(first:sub(1, math.floor(#first / 2))); f:close() end } -- KOReader doesn't report a full disk
+    check(not Sleep.save(half, "half") and read(Sleep.file) == first and Sleep.is_old("half"), "half a picture never replaces a good one")
+    ui().portolan:save_picture(half, { year = "1999" })
+    wait(0.3)
+    check(top().text and top().text:find("Could not save", 1, true), "saving half a picture is reported", top().text)
+    UIManager:close(top())
+    local names = {}
+    for name in lfs.dir(DataStorage:getFullDataDir() .. "/screenshots") do names[#names + 1] = name end
+    check(not table.concat(names, " "):find("Portolan_1999", 1, true), "and not left lying around")
+    ui().portolan:set_sleep_screen(false)
+    local save = Sleep.save
+    Sleep.save = function() return false end
+    ui().portolan:set_sleep_screen(true)
+    wait(0.5)
+    check(not Sleep.is_on() and top().text and top().text:find("could not be saved", 1, true), "without room the sleep screen stays off and says why", top().text)
+    UIManager:close(top())
+    Sleep.save = save
+    ui().portolan:set_sleep_screen(true)
+    wait_until(no_message)
 
     write("-- redrawing in the background")
     ui():handleEvent(Event:new("Resume"))
@@ -227,12 +248,13 @@ function stories.sleep()
 
     write("-- switching off")
     ui().portolan:set_sleep_screen(false)
-    check(G_reader_settings:readSetting("screensaver_type") == "cover" and G_reader_settings:hasNot("screensaver_document_cover"), "the old sleep screen is back")
+    check(G_reader_settings:readSetting("screensaver_type") == "cover" and G_reader_settings:hasNot("screensaver_document_cover") and G_reader_settings:isTrue("screensaver_show_message"),
+        "the old sleep screen is back, with its message")
     ui().portolan:set_sleep_screen(true); wait_until(no_message)
     G_reader_settings:saveSetting("screensaver_type", "disable") -- what KOReader's own menu does
     check(not Sleep.is_on(), "choosing another one in KOReader switches this one off")
-    ui().portolan:set_sleep_screen(false)
-    check(G_reader_settings:readSetting("screensaver_type") == "disable", "and that choice is left alone")
+    ui().portolan:freshen() -- as after the next book
+    check(G_reader_settings:readSetting("screensaver_type") == "disable" and G_reader_settings:isTrue("screensaver_show_message"), "that choice is left alone, and the message is back, too")
 end
 
 function stories.book()
@@ -271,7 +293,7 @@ function stories.book()
     os.rename(DataStorage:getSettingsDir() .. "/statistics.sqlite3", OUT .. "/statistics.sqlite3")
     local f = io.open(DataStorage:getSettingsDir() .. "/statistics.sqlite3", "w"); f:write("this is not a database"); f:close()
     show()
-    check(top().text and top().text:find("no book to draw yet"), "a damaged database gives a message, not a crash")
+    check(top().text and top().text:find("statistics can't be read", 1, true), "a damaged database is called just that, without a crash", top().text)
 end
 
 local playing

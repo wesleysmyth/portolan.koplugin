@@ -5,7 +5,7 @@
 #   KOREADER_FOLDER     unpacked koreader-linux-*.tar.xz (not changed)
 #   RELEASE_ZIP_FOLDER  folder that holds portolan.koplugin, as unpacked from the release
 #   OUT_FOLDER          empty folder: gets the settings, the pictures and result.txt
-# needs: Xvfb, xdotool, import and compare (ImageMagick), and a place without network, e.g. docker run --network none, or unshare --net
+# needs: Xvfb, xdotool, import and compare (ImageMagick), and a place without network: docker run --network none, or unshare --net on a throwaway machine such as a CI runner
 set -eu
 [ -r /proc/net/dev ] && [ "$(tail -n +3 /proc/net/dev | grep -cv '^ *lo:')" -eq 0 ] || { echo "there is a network here, see the top of this file" >&2; exit 2; }
 STORY=$1; KO=$(realpath "$2"); PLUGIN=$(realpath "$3"); OUT=$(realpath "$4"); W=${5:-758}; H=${6:-1024}
@@ -24,7 +24,7 @@ cat > "$OUT/home/koreader/settings.reader.lua" <<EOF
 return {
     ["home_dir"] = "$OUT/books", ["lastdir"] = "$OUT/books", ["start_with"] = "filemanager",
     ["quickstart_shown_version"] = 209900000000, ["color_rendering"] = false,
-    ["screensaver_type"] = "cover", ["screensaver_show_message"] = false,
+    ["screensaver_type"] = "cover", ["screensaver_show_message"] = true,
     ["statistics"] = { ["is_enabled"] = true, ["min_sec"] = 1, ["max_sec"] = 120 },
 }
 EOF

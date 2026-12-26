@@ -5,6 +5,7 @@ local ReadHistory = require("readhistory")
 local SQ3 = require("lua-ljsqlite3/init")
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
+local _ = require("gettext")
 
 local Source = {}
 
@@ -21,6 +22,7 @@ local function with_database(use)
     end)
     if ok then return result end
     logger.warn("Portolan: can't read the reading statistics:", result)
+    error(_("KOReader's reading statistics can't be read."), 0)
 end
 
 -- Runs a query and calls row(...) for each line of its answer.
