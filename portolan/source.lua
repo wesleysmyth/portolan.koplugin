@@ -44,10 +44,11 @@ local function states(ui, pause)
         if not item.dim and DocSettings:hasSidecarFile(item.file) then
             local open = ui.document and ui.document.file == item.file
             local settings = open and ui.doc_settings or DocSettings:open(item.file)
+            local reader = open and (ui.rolling or ui.paging)
             local mark = settings:readSetting("partial_md5_checksum")
             if mark and not found[mark] then
                 local summary = settings:readSetting("summary")
-                found[mark] = { file = item.file, status = summary and summary.status, percent = open and ui:getLastPercent() or settings:readSetting("percent_finished") }
+                found[mark] = { file = item.file, status = summary and summary.status, percent = reader and reader:getLastPercent() or settings:readSetting("percent_finished") }
             end
             pause()
         end

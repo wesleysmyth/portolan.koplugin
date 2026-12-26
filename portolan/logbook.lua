@@ -8,13 +8,16 @@ local AT_THE_END = 0.98 -- share of the book, where KOReader knows the position
 local MOST_PAGES = 0.9  -- share of the pages seen, where it does not: some pages are always skipped
 local A_START = 3       -- books a new year needs before its sheet comes to the front
 
+-- One space between words, none around a line.
+local function tidy(text) return ((text or ""):gsub("[ \t]+", " "):gsub(" ?\n ?", "\n"):gsub("^%s+", ""):gsub("%s+$", "")) end
+
 -- books:  rows { id, title, authors, pages, read_pages, md5 }
 -- days:   rows { id, day = "2026-12-31", seconds, last = time of the last page }
 -- states: by md5, { status = "complete" | "reading" | "abandoned", percent = 0..1, file }, for files that still exist
 function Logbook.books(books, days, states)
     local by_id, by_name, list = {}, {}, {}
     for _, row in ipairs(books) do
-        local title, author = row.title or "", row.authors or ""
+        local title, author = tidy(row.title), tidy(row.authors)
         local name = title .. "\n" .. author
         local book = by_name[name]
         if not book then

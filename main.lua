@@ -13,7 +13,7 @@ local Logbook = require("portolan/logbook")
 local Painter = require("portolan/painter")
 local Quietly = require("portolan/quietly")
 local Sample = require("portolan/sample")
-local Screen = require("device").screen
+local Device = require("device")
 local Sleep = require("portolan/sleep")
 local Source = require("portolan/source")
 local UIManager = require("ui/uimanager")
@@ -22,6 +22,8 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local util = require("util")
 local T = require("ffi/util").template
 local _ = require("gettext")
+
+local Screen = Device.screen
 
 local Portolan = WidgetContainer:extend{ name = "portolan", is_doc_only = false }
 
@@ -38,22 +40,20 @@ function Portolan:init()
 end
 
 function Portolan:addToMainMenu(menu_items)
-    menu_items.portolan = {
-        text = _("Portolan: chart of the books read"),
-        sorting_hint = "tools",
-        sub_item_table = {
-            { text = _("Show the chart"), callback = function() self:onShowPortolan() end },
-            {
-                text = _("Use as sleep screen"),
-                help_text = _("The chart is redrawn in the background after you close a book, and once a day after waking up. Your present sleep screen comes back when you switch this off."),
-                checked_func = Sleep.is_on,
-                callback = function() self:set_sleep_screen(not Sleep.is_on()) end,
-                separator = true,
-            },
-            { text = _("Show a sample chart"), callback = function() self:show_sample() end },
-            { text = _("How to read the chart"), keep_menu_open = true, callback = function() self:explain() end },
-        },
+    local items = {
+        { text = _("Show the chart"), callback = function() self:onShowPortolan() end },
+        { text = _("Show a sample chart"), callback = function() self:show_sample() end },
+        { text = _("How to read the chart"), keep_menu_open = true, callback = function() self:explain() end },
     }
+    if Device:supportsScreensaver() then -- KOReader hides its own sleep screen settings elsewhere, too
+        table.insert(items, 2, {
+            text = _("Use as sleep screen"),
+            help_text = _("The chart is redrawn in the background after you close a book, and once a day after waking up. Your present sleep screen comes back when you switch this off."),
+            checked_func = Sleep.is_on,
+            callback = function() self:set_sleep_screen(not Sleep.is_on()) end,
+        })
+    end
+    menu_items.portolan = { text = _("Portolan: chart of the books read"), sorting_hint = "tools", sub_item_table = items }
 end
 
 function Portolan:sheets(w, h, pause) return Logbook.sheets(Logbook.books(Source.read(self.ui, pause)), Chart.most_books(w, h)) end
@@ -74,7 +74,7 @@ function Portolan:onShowPortolan()
     local sheets = meanwhile(_("Drawing the chart…"), function()
         local sheets = self:sheets(Screen:getWidth(), Screen:getHeight(), no_pause)
         if #sheets > 0 then
-            view = self:view(sheets, Logbook.front(sheets))
+            view = self:viewer(sheets, Logbook.front(sheets))
         end
         return sheets
     end)
@@ -82,12 +82,13 @@ function Portolan:onShowPortolan()
     return true
 end
 
-function Portolan:view(sheets, at, is_sample)
+-- Not called "view": inside a book KOReader puts its own page view under that name.
+function Portolan:viewer(sheets, at, is_sample)
     return View:new{
         sheets = sheets, at = at,
         on_save = function(picture, sheet) self:save_picture(picture, sheet) end,
         on_open = function(file) if self.ui.document then self.ui:switchDocument(file) else self.ui:openFile(file) end end,
-        sleep = not is_sample and { is_on = Sleep.is_on, set = function(on) self:set_sleep_screen(on) end } or nil,
+        sleep = not is_sample and Device:supportsScreensaver() and { is_on = Sleep.is_on, set = function(on) self:set_sleep_screen(on) end } or nil,
     }
 end
 
@@ -102,7 +103,7 @@ end
 function Portolan:show_sample()
     local view = meanwhile(_("Drawing the chart…"), function()
         local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")))), Chart.most_books(Screen:getWidth(), Screen:getHeight()))
-        return self:view(sheets, 1, true)
+        return self:viewer(sheets, 1, true)
     end)
     if view then UIManager:show(view) end
 end

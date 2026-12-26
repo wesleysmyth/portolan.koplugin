@@ -135,6 +135,20 @@ T.test("someone with a single book sees that book", function()
     T.equal(#Logbook.sheets({}, 40), 0)
 end)
 
+T.test("spaces in a name are no reason for another island: FB2 files give 'Jane  Austen'", function()
+    local rows = { { id = 1, title = "Emma", authors = "Jane Austen", pages = 400, read_pages = 400, md5 = "a" },
+        { id = 2, title = " Emma ", authors = "Jane  Austen", pages = 410, read_pages = 5, md5 = "b" } }
+    local days = { { id = 1, day = "2026-01-02", seconds = 4000, last = 100 }, { id = 2, day = "2026-01-03", seconds = 700, last = 200 } }
+    local books = Logbook.books(rows, days, {})
+    T.equal(#books, 1); T.equal(books[1].author, "Jane Austen"); T.equal(books[1].title, "Emma")
+end)
+
+T.test("several authors stay on lines of their own", function()
+    local books = Logbook.books({ { id = 1, title = "Good Omens", authors = "Terry  Pratchett\nNeil Gaiman", pages = 400, read_pages = 400, md5 = "a" } },
+        { { id = 1, day = "2026-01-02", seconds = 4000, last = 100 } }, {})
+    T.equal(books[1].author, "Terry Pratchett\nNeil Gaiman")
+end)
+
 T.test("the sample chart is one full year that shows every kind of book", function()
     local Sample = require("portolan/sample")
     local sheets = Logbook.sheets(Logbook.books(Sample.tables(2026)), 32)

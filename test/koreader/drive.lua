@@ -1,0 +1,281 @@
+-- Plays through Portolan like a user and writes down what it saw. Started by test/koreader/run.sh.
+local OUT = os.getenv("DRIVE_OUT")
+if not OUT then return { disabled = true } end
+
+local DataStorage = require("datastorage")
+local Device = require("device")
+local Event = require("ui/event")
+local SQ3 = require("lua-ljsqlite3/init")
+local UIManager = require("ui/uimanager")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local lfs = require("libs/libkoreader-lfs")
+local time = require("ui/time")
+
+local Drive = WidgetContainer:extend{ name = "drive", is_doc_only = false }
+
+local passed, failed = 0, 0
+local function write(line) local f = io.open(OUT .. "/result.txt", "a"); f:write(line, "\n"); f:close() end
+local function check(ok, what, note)
+    if ok then passed = passed + 1 else failed = failed + 1 end
+    write((ok and "ok    " or "FAIL  ") .. what .. (note and " (" .. note .. ")" or ""))
+end
+
+local function ui() return require("apps/reader/readerui").instance or require("apps/filemanager/filemanager").instance end
+-- The file of the open book. While a book opens there is neither a file browser nor a reader for a moment.
+local function open_book() local r = require("apps/reader/readerui").instance; return r and r.document and r.document.file end
+local function top() return UIManager:getTopmostVisibleWidget() or {} end
+local function wait(seconds) coroutine.yield(seconds) end
+local function wait_until(true_now, most) for _ = 1, (most or 8) * 10 do if true_now() then break end; wait(0.1) end; wait(0.2) end
+local function no_message() local w = top(); return not w.text and not w.timeout end
+local function picture(name) os.execute(("import -window root '%s/pictures/%s.png'"):format(OUT, name)) end
+local function click(x, y) os.execute(("xdotool mousemove %d %d click 1"):format(x, y)); wait(0.6) end
+local function key(name) os.execute("xdotool key " .. name); wait(0.8) end
+local function read(file) local f = io.open(file, "rb"); if not f then return end; local all = f:read("*a"); f:close(); return all end
+local function show() ui():handleEvent(Event:new("ShowPortolan")); wait(0.4) end
+
+local function find_button(dialog, text)
+    for _, row in ipairs(dialog and dialog.buttons or {}) do for _, b in ipairs(row) do if b.text and b.text:find(text, 1, true) then return b end end end
+end
+
+local function write_book(name, title, first, last)
+    local f = io.open(("%s/books/%s.fb2"):format(OUT, name), "w")
+    f:write(('<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><author><first-name>%s</first-name><last-name>%s</last-name></author><book-title>%s</book-title><lang>en</lang></title-info></description><body><section>'):format(first, last, title))
+    for i = 1, 400 do f:write(("<p>%s, paragraph %d. The sea was calm, the wind fair, and nobody on board could say where the voyage would end or whether it would.</p>"):format(title, i)) end
+    f:write("</section></body></FictionBook>"); f:close()
+    return ("%s/books/%s.fb2"):format(OUT, name)
+end
+
+local function database(use)
+    local conn = SQ3.open(DataStorage:getSettingsDir() .. "/statistics.sqlite3")
+    local result = use(conn)
+    conn:close()
+    return result
+end
+
+-- Adds a year of other books to the real database that KOReader has just made.
+local function fill_statistics(year)
+    local books, days = require("portolan/sample").tables(year)
+    return database(function(conn)
+        for _, b in ipairs(books) do
+            conn:exec(("INSERT INTO book (id, title, authors, pages, total_read_pages, md5) VALUES (%d, '%s', '%s', %d, %d, '%s')")
+                :format(b.id + 100, b.title, b.authors, b.pages, b.read_pages, b.md5))
+        end
+        for i, d in ipairs(days) do
+            conn:exec(("INSERT INTO page_stat_data (id_book, page, start_time, duration, total_pages) VALUES (%d, %d, %d, %d, 500)"):format(d.id + 100, i, d.last, d.seconds))
+        end
+        return tonumber(conn:rowexec("SELECT COUNT(*) FROM page_stat_data"))
+    end)
+end
+
+local function add_reading(id, page, when, seconds)
+    database(function(conn) conn:exec(("INSERT INTO page_stat_data (id_book, page, start_time, duration, total_pages) VALUES (%d, %d, %d, %d, 500)"):format(id, page, when, seconds)) end)
+end
+
+-- Three stories that don't need each other, so run.sh can play them at the same time.
+local stories = {}
+
+local function menu_texts()
+    local menu = ui().menu
+    menu:onShowMenu()
+    wait(0.5)
+    local texts = {}
+    for _, tab in ipairs(menu.tab_item_table) do for _, item in ipairs(tab) do
+        if item.text and item.text:find("Portolan", 1, true) then
+            for _, sub in ipairs(item.sub_item_table) do texts[#texts + 1] = sub.text end
+        end
+    end end
+    picture("menu")
+    menu:onCloseFileManagerMenu()
+    wait(0.5)
+    return table.concat(texts, ", ")
+end
+
+local function read_a_book(file)
+    ui():openFile(file)
+    wait_until(function() return open_book() == file end)
+    wait(0.5)
+    check(open_book() == file, "the book is open")
+    for _ = 1, 6 do ui():handleEvent(Event:new("GotoViewRel", 1)); wait(1.1) end
+end
+
+local function close_book()
+    ui():onClose(); require("apps/filemanager/filemanager"):showFiles(OUT .. "/books")
+    wait(0.6)
+end
+
+local function more_books_this_year()
+    for i = 1, 3 do
+        database(function(conn) conn:exec(("INSERT INTO book (id, title, authors, pages, total_read_pages, md5) VALUES (%d, 'Book %d', 'Someone', 300, 290, 'x%d')"):format(200 + i, i, i)) end)
+        add_reading(200 + i, 5, os.time() - 90000 + i, 700)
+    end
+end
+
+function stories.chart()
+    local emma = write_book("emma", "Emma", "Jane", "Austen")
+    write_book("kim", "Kim", "Rudyard", "Kipling")
+    wait(1)
+
+    write("-- nothing read yet")
+    check(ui().portolan ~= nil, "the plugin is loaded")
+    local texts = menu_texts()
+    check(texts == "Show the chart, Show a sample chart, How to read the chart", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
+    show()
+    local box = top()
+    check(box.text and box.text:find("no book to draw yet"), "without books it explains itself")
+    picture("no-books")
+    if box.ok_callback then UIManager:close(box); box.ok_callback() end
+    wait(0.4)
+    check(top().map and #top().map.isles == 15, "and shows the sample chart")
+    picture("sample")
+    check(top().sleep == nil, "a sample can't become the sleep screen")
+    key("Escape")
+    check(top().map == nil, "the back key closes it")
+
+    write("-- the chart of one's own books")
+    read_a_book(emma)
+    close_book()
+    local rows = database(function(conn) return tonumber(conn:rowexec("SELECT COUNT(*) FROM page_stat_data")) end)
+    check(rows >= 4, "KOReader wrote its own statistics", rows .. " rows")
+    fill_statistics(tonumber(os.date("%Y")) - 1)
+    add_reading(1, 90, os.time() - 500, 900)
+    more_books_this_year()
+    show()
+    local view = top()
+    check(view.map and #view.sheets == 2 and view.at == 2, "two years, the present one in front")
+    check(#view.map.isles == 4, "four books this year", #view.map.isles .. " found")
+    picture("this-year")
+    local own
+    for _, isle in ipairs(view.map.isles) do if isle.book.title == "Emma" then own = isle end end
+    check(own and own.book.current and own.book.file == emma, "the open book has the ship and knows its file")
+    click((own.box[1] + own.box[3]) / 2, (own.box[2] + own.box[4]) / 2)
+    check(top().title and top().title:find("Emma\nJane Austen", 1, true), "a tap on the island shows its book")
+    picture("book")
+    local close = find_button(top(), "Close")
+    if close then close.callback() end
+    wait(0.5)
+    local w, h = Device.screen:getWidth(), Device.screen:getHeight()
+    os.execute(("xdotool mousemove %d %d mousedown 1 mousemove %d %d mousemove %d %d mouseup 1"):format(w * 0.3, h * 0.7, w * 0.5, h * 0.7, w * 0.85, h * 0.7))
+    wait_until(function() return view.at == 1 and top() == view end)
+    check(top().at == 1, "a swipe turns to last year")
+    check(#view.map.isles == 14, "without Emma, which was read again this year", #view.map.isles .. " books")
+    picture("last-year")
+
+    write("-- saving")
+    click(view.map.margin + 8, view.map.margin + 8)
+    local save = find_button(top(), "Save picture")
+    check(save ~= nil, "a tap on the title offers the choices")
+    check(not find_button(top(), "sleep screen"), "without a sleep screen here")
+    picture("choices")
+    if save then save.callback() end
+    wait(1)
+    local saved
+    for name in lfs.dir(DataStorage:getFullDataDir() .. "/screenshots") do if name:match("^Portolan_") then saved = DataStorage:getFullDataDir() .. "/screenshots/" .. name end end
+    check(saved and read(saved):sub(2, 4) == "PNG", "the picture is saved", saved and saved:match("[^/]+$"))
+end
+
+function stories.sleep()
+    Device.supportsScreensaver = function() return true end -- the desktop build has the code but not the button
+    local Screensaver = require("ui/screensaver")
+    local Sleep = require("portolan/sleep")
+    ui().menu.tab_item_table = nil; ui().menu.menu_items.portolan = nil; ui().portolan:addToMainMenu(ui().menu.menu_items)
+    fill_statistics(tonumber(os.date("%Y")) - 1)
+    more_books_this_year()
+
+    write("-- sleep screen")
+    local texts = menu_texts()
+    check(texts:find("Use as sleep screen", 1, true), "the menu offers it", texts)
+    check(not Sleep.is_on() and lfs.attributes(Sleep.file) == nil, "off at first, no picture")
+    ui().portolan:set_sleep_screen(true)
+    wait_until(no_message)
+    check(Sleep.is_on() and G_reader_settings:readSetting("screensaver_type") == "document_cover", "KOReader's own setting points to the chart")
+    local first = read(Sleep.file)
+    check(first and first:sub(2, 4) == "PNG", "the picture is there")
+    Screensaver:setup(); Screensaver:show()
+    wait(1)
+    picture("asleep")
+    os.execute(("compare -metric AE '%s/pictures/asleep.png' '%s' null: 2> '%s/compare.txt'"):format(OUT, Sleep.file, OUT))
+    local differ = read(OUT .. "/compare.txt") or "?"
+    check(tonumber(differ:match("^[%d.e+]+")) == 0, "the sleeping screen is the chart, point for point", differ .. " points differ")
+    Screensaver:close()
+    wait(0.5)
+
+    write("-- redrawing in the background")
+    ui():handleEvent(Event:new("Resume"))
+    wait(1.5)
+    check(read(Sleep.file) == first, "waking up twice on one day changes nothing")
+    add_reading(201, 6, os.time() - 60, 900)
+    Sleep.notes:saveSetting("day", "2000-01-01")
+    local longest, last, beating = 0, time.now(), true
+    local function beat() local now = time.now(); longest = math.max(longest, time.to_ms(now - last)); last = now; if beating then UIManager:scheduleIn(0.01, beat) end end
+    beat()
+    ui():handleEvent(Event:new("Resume"))
+    wait_until(function() return read(Sleep.file) ~= first end, 15)
+    beating = false
+    check(read(Sleep.file) ~= first, "the next day, after more reading, it is drawn again")
+    check(longest < 400, "the reader never waits long for it", ("longest wait %d ms"):format(longest))
+    check(Sleep.is_on(), "and stays on")
+
+    write("-- switching off")
+    ui().portolan:set_sleep_screen(false)
+    check(G_reader_settings:readSetting("screensaver_type") == "cover" and G_reader_settings:hasNot("screensaver_document_cover"), "the old sleep screen is back")
+    ui().portolan:set_sleep_screen(true); wait_until(no_message)
+    G_reader_settings:saveSetting("screensaver_type", "disable") -- what KOReader's own menu does
+    check(not Sleep.is_on(), "choosing another one in KOReader switches this one off")
+    ui().portolan:set_sleep_screen(false)
+    check(G_reader_settings:readSetting("screensaver_type") == "disable", "and that choice is left alone")
+end
+
+function stories.book()
+    local emma = write_book("emma", "Emma", "Jane", "Austen")
+    wait(1)
+    write("-- from the island into the book")
+    read_a_book(emma)
+    close_book()
+    add_reading(1, 90, os.time() - 500, 900)
+    show()
+    check(top().map and #top().map.isles == 1, "one book, one island")
+    picture("one-book")
+    top():show_book(top().map.isles[1].book)
+    wait(0.5)
+    local open = find_button(top(), "Open book")
+    check(open ~= nil, "the book can be opened")
+    if open then open.callback() end
+    wait_until(function() return open_book() == emma end)
+    wait(0.5)
+    check(open_book() == emma, "and opens")
+
+    write("-- inside a book")
+    ui():handleEvent(Event:new("GotoPercent", 60))
+    wait(1)
+    show()
+    local view = top()
+    check(view.map ~= nil, "the chart opens there, too")
+    local far = view.map and view.map.isles[1].book.read or 0
+    check(far > 0.5 and far < 0.7, "and shows how far one is by now", ("%.2f"):format(far))
+    picture("inside-a-book")
+    if view.map then view:onClose() end
+    wait(0.5)
+    close_book()
+
+    write("-- broken statistics")
+    os.rename(DataStorage:getSettingsDir() .. "/statistics.sqlite3", OUT .. "/statistics.sqlite3")
+    local f = io.open(DataStorage:getSettingsDir() .. "/statistics.sqlite3", "w"); f:write("this is not a database"); f:close()
+    show()
+    check(top().text and top().text:find("no book to draw yet"), "a damaged database gives a message, not a crash")
+end
+
+local playing
+function Drive:init()
+    if playing then return end -- the plugin is made anew each time a book opens or closes, the story goes on
+    playing = coroutine.create(stories[os.getenv("DRIVE_STORY") or "chart"])
+    local function continue()
+        local ok, pause = coroutine.resume(playing)
+        if not ok then check(false, "the story broke off", tostring(pause)) end
+        if ok and coroutine.status(playing) ~= "dead" then return UIManager:scheduleIn(pause, continue) end
+        write(("done, %d failed, %d passed"):format(failed, passed))
+        UIManager:quit(0)
+    end
+    UIManager:scheduleIn(1, continue)
+end
+
+return Drive

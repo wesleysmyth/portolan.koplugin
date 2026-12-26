@@ -1,0 +1,58 @@
+# Portolan
+
+**The books you have read, drawn as an old sea chart.** A plugin for [KOReader](https://koreader.rocks).
+
+![A year of classics as a sea chart: fifteen islands with mountains, forests and dotted routes, a wreck, a sea serpent and a compass rose](docs/chart.png)
+
+Every book is an island. The more pages, the more land. You sail in, cross it day by day, and put up a cross when you are done. Look at the chart any time, or let your e-reader show it while it sleeps.
+
+A portolan is a sea chart of the Middle Ages, drawn by hand from what sailors had seen themselves.
+
+## How to read it
+
+| On the chart | In your reading |
+|---|---|
+| Island | A book. Its shape comes from title and author and never changes, so you will know it again next year |
+| Dotted line | Your way through the book |
+| Small tent, large tent | A day of reading, a week of reading |
+| Cross | Finished |
+| Flag | This is how far you got |
+| Dashed coast | Not read yet |
+| Ship | The book you are reading now |
+| Wreck | A book you put on hold |
+| Mountains, forest, dunes, ... | Books by the same author share a landscape |
+
+There is one chart for each year, and a second sheet when a year has many books. Swipe to change the sheet, tap an island to see its book, tap the sea to save the picture.
+
+## Install
+
+**From inside KOReader:** open [App Store](https://github.com/omer-faruq/appstore.koplugin) or [Storefront](https://github.com/ultimatejimmy/storefront.koplugin), look for *portolan*, install it and restart KOReader.
+
+**By hand:** download `portolan.koplugin.zip` from the [latest release](https://github.com/wesleysmyth/portolan.koplugin/releases/latest), unpack it, copy the folder `portolan.koplugin` into `koreader/plugins/` on your device and restart KOReader.
+
+Then open the menu with the tools (the crossed screwdriver and wrench) and choose **Portolan: chart of the books read**. You can also put it on a gesture: the action is under *General*.
+
+No books yet? **Show a sample chart** draws the picture above.
+
+## Sleep screen
+
+Switch on **Use as sleep screen** in the same menu. The chart is drawn ahead of time, in the background, after you close a book and at most once a day after waking up. Falling asleep takes no longer than with any other picture. When you switch it off, the sleep screen you had before comes back.
+
+## Good to know
+
+- The chart is made from KOReader's own reading statistics, so those have to be switched on. Portolan only reads them. It writes nothing to them, and nothing leaves your device.
+- A book gets its island after ten minutes of reading.
+- A book counts as finished when you mark it as finished in KOReader, or when you have reached its end.
+- **I have not tried it on a real e-reader yet.** It is tested in the official KOReader for Linux, at the screen sizes of 6 and 7 inch readers. If you run it on a Kobo, Kindle, PocketBook or Android device, please [tell me](https://github.com/wesleysmyth/portolan.koplugin/issues) how long the drawing takes and how it looks.
+
+## For developers
+
+The drawing is plain LuaJIT without any KOReader code, so it can be tested alone:
+
+```
+luajit test/run.lua
+```
+
+`test/koreader/run.sh` installs the plugin in a real KOReader on a virtual screen and uses it like a reader would: it reads a book, taps islands, saves pictures, goes to sleep and compares the sleeping screen with the chart, point by point.
+
+Licence: [MIT](LICENSE)
