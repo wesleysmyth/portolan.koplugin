@@ -1,0 +1,172 @@
+--[[--
+Portolan: the books you have read, drawn as an old sea chart.
+
+@module koplugin.Portolan
+--]]--
+
+local Chart = require("portolan/chart")
+local ConfirmBox = require("ui/widget/confirmbox")
+local DataStorage = require("datastorage")
+local Dispatcher = require("dispatcher")
+local InfoMessage = require("ui/widget/infomessage")
+local Logbook = require("portolan/logbook")
+local Painter = require("portolan/painter")
+local Quietly = require("portolan/quietly")
+local Sample = require("portolan/sample")
+local Screen = require("device").screen
+local Sleep = require("portolan/sleep")
+local Source = require("portolan/source")
+local UIManager = require("ui/uimanager")
+local View = require("portolan/view")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local util = require("util")
+local T = require("ffi/util").template
+local _ = require("gettext")
+
+local Portolan = WidgetContainer:extend{ name = "portolan", is_doc_only = false }
+
+local function no_pause() end
+
+function Portolan:onDispatcherRegisterActions()
+    Dispatcher:registerAction("portolan_show", { category = "none", event = "ShowPortolan", title = _("Portolan: chart of the books read"), general = true })
+end
+
+function Portolan:init()
+    self:onDispatcherRegisterActions()
+    self.ui.menu:registerToMainMenu(self)
+    if not Sleep.drawn_today() then self:freshen() end
+end
+
+function Portolan:addToMainMenu(menu_items)
+    menu_items.portolan = {
+        text = _("Portolan: chart of the books read"),
+        sorting_hint = "tools",
+        sub_item_table = {
+            { text = _("Show the chart"), callback = function() self:onShowPortolan() end },
+            {
+                text = _("Use as sleep screen"),
+                help_text = _("The chart is redrawn in the background after you close a book, and once a day after waking up. Your present sleep screen comes back when you switch this off."),
+                checked_func = Sleep.is_on,
+                callback = function() self:set_sleep_screen(not Sleep.is_on()) end,
+                separator = true,
+            },
+            { text = _("Show a sample chart"), callback = function() self:show_sample() end },
+            { text = _("How to read the chart"), keep_menu_open = true, callback = function() self:explain() end },
+        },
+    }
+end
+
+function Portolan:sheets(w, h, pause) return Logbook.sheets(Logbook.books(Source.read(self.ui, pause)), Chart.most_books(w, h)) end
+
+-- Shows a message while something is being worked out.
+local function meanwhile(text, work)
+    local wait = InfoMessage:new{ text = text }
+    UIManager:show(wait)
+    UIManager:forceRePaint()
+    local ok, result = pcall(work)
+    UIManager:close(wait)
+    if ok then return result end
+    UIManager:show(InfoMessage:new{ icon = "notice-warning", text = T(_("The chart could not be drawn.\n\n%1"), result) })
+end
+
+function Portolan:onShowPortolan()
+    local view
+    local sheets = meanwhile(_("Drawing the chart…"), function()
+        local sheets = self:sheets(Screen:getWidth(), Screen:getHeight(), no_pause)
+        if #sheets > 0 then
+            view = self:view(sheets, Logbook.front(sheets))
+        end
+        return sheets
+    end)
+    if view then UIManager:show(view) elseif sheets then self:offer_sample() end
+    return true
+end
+
+function Portolan:view(sheets, at, is_sample)
+    return View:new{
+        sheets = sheets, at = at,
+        on_save = function(picture, sheet) self:save_picture(picture, sheet) end,
+        on_open = function(file) if self.ui.document then self.ui:switchDocument(file) else self.ui:openFile(file) end end,
+        sleep = not is_sample and { is_on = Sleep.is_on, set = function(on) self:set_sleep_screen(on) end } or nil,
+    }
+end
+
+function Portolan:offer_sample()
+    UIManager:show(ConfirmBox:new{
+        text = _("There is no book to draw yet.\n\nThe chart is made from KOReader's reading statistics, so those have to be switched on. A book gets its island after ten minutes of reading."),
+        ok_text = _("Show a sample"),
+        ok_callback = function() self:show_sample() end,
+    })
+end
+
+function Portolan:show_sample()
+    local view = meanwhile(_("Drawing the chart…"), function()
+        local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")))), Chart.most_books(Screen:getWidth(), Screen:getHeight()))
+        return self:view(sheets, 1, true)
+    end)
+    if view then UIManager:show(view) end
+end
+
+function Portolan:explain()
+    UIManager:show(InfoMessage:new{
+        show_icon = false,
+        text = _([[Each island is a book. More pages make a larger island. Its shape belongs to that title and author and never changes.
+
+Dotted line: your way through the book
+Small tent: a day, large tent: a week
+Cross: finished
+Flag: this is how far you got
+Dashed coast: not read yet
+Ship: the book you are reading now
+Wreck: a book you put on hold
+
+Books by the same author share a landscape.
+
+Tap an island for its book. Tap the sea to save the picture. Swipe for other years.]]),
+    })
+end
+
+function Portolan:save_picture(picture, sheet)
+    local folder = G_reader_settings:readSetting("screenshot_dir") or DataStorage:getFullDataDir() .. "/screenshots"
+    util.makePath(folder)
+    local file = ("%s/Portolan_%s_%s.png"):format(folder:gsub("/$", ""), sheet.year, os.date("%Y-%m-%d_%H%M%S"))
+    picture:writePNG(file)
+    local saved = util.fileExists(file)
+    UIManager:show(InfoMessage:new{ text = T(saved and _("Saved as\n%1") or _("Could not save\n%1"), file) })
+end
+
+-- The sleep screen is upright on every device.
+local function paper() local w, h = Screen:getWidth(), Screen:getHeight(); return math.min(w, h), math.max(w, h) end
+
+function Portolan:draw_sleep_screen(pause)
+    local mark = Source.mark()
+    local w, h = paper()
+    local sheets = self:sheets(w, h, pause)
+    if #sheets == 0 then return false end
+    return Sleep.save(Painter.paint(sheets[Logbook.front(sheets)], w, h, pause).picture, mark)
+end
+
+function Portolan:set_sleep_screen(on)
+    if not on then return Sleep.switch_off() end
+    local drawn = meanwhile(_("Drawing the chart…"), function() return self:draw_sleep_screen(no_pause) end)
+    if drawn then
+        Sleep.switch_on()
+        UIManager:show(InfoMessage:new{ text = _("The chart is your sleep screen now."), timeout = 3 })
+    elseif drawn == false then
+        self:offer_sample()
+    end
+end
+
+-- Redraws the sleep screen in the background if something was read since.
+function Portolan:freshen()
+    if not Sleep.is_on() then return end
+    Quietly.run("sleep screen", function(pause)
+        if Sleep.is_old(Source.mark()) then self:draw_sleep_screen(pause) end
+    end)
+end
+
+function Portolan:onCloseDocument() self:freshen() end
+
+function Portolan:onResume() if not Sleep.drawn_today() then self:freshen() end end
+
+return Portolan

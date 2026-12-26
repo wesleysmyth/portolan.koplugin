@@ -1,0 +1,201 @@
+local T = ...
+local ffi = require("ffi")
+local Chart = require("portolan/chart")
+local Dice = require("portolan/dice")
+
+local function measure(text, px)
+    local n = 0
+    for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do n = n + (#c > 2 and 1 or 0.5) end
+    return n * px
+end
+
+local untidy = { "Dracula", "The Strange Case of Dr Jekyll and Mr Hyde (Annotated Edition) - Robert Louis Stevenson", "20000_Leagues_Under_the_Seas", "Война и мир",
+    "吾輩は猫である", "Alice's Adventures in Wonderland & Through the Looking-Glass: The Complete Illustrated Edition", "Emma", "scan_0047_final_v2" }
+
+local function sheet(n, seed)
+    local roll, books = Dice.new(seed or 1), {}
+    for i = 1, n do
+        books[i] = { title = untidy[(i - 1) % #untidy + 1] .. (i > #untidy and " " .. i or ""), author = "Author " .. i % 9, pages = 90 + math.floor(roll() * 800),
+            read = 1, days = 1 + math.floor(roll() * 25), status = "complete", current = false }
+        if i % 9 == 4 then books[i].status, books[i].read = "abandoned", 0.2 end
+        if i % 11 == 6 then books[i].status, books[i].read = "reading", 0.6 end
+    end
+    books[n].status, books[n].read, books[n].current = "reading", 0.45, true
+    return { year = "2026", books = books, part = 1, parts = 1, pages = 5210, days = 121 }
+end
+
+local function draw(books, w, h, pause) return Chart.draw{ sheet = books, w = w, h = h, measure = measure, pause = pause } end
+
+local charts = {}
+for _, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 15, 758, 1024 }, { 15, 1264, 1680 }, { 32, 1264, 1680 }, { 15, 1680, 1264 }, { 22, 600, 800 } } do
+    for seed = 1, 3 do
+        local map = draw(sheet(c[1], seed), c[2], c[3])
+        map.name = ("%d books on %dx%d, seed %d"):format(c[1], c[2], c[3], seed)
+        charts[#charts + 1] = map
+    end
+end
+
+local function tone(map, x, y) return map.ink.px[math.floor(y + 0.5) * map.ink.w + math.floor(x + 0.5)] end
+
+T.test("the same books give the same map, point for point", function()
+    local a, b = draw(sheet(15), 758, 1024), draw(sheet(15), 758, 1024)
+    T.ok(ffi.string(a.ink.px, 758 * 1024) == ffi.string(b.ink.px, 758 * 1024), "the two differ")
+end)
+
+T.test("every name stands on clean paper", function()
+    for _, map in ipairs(charts) do
+        for _, text in ipairs(map.texts) do
+            local half = measure(text.text, text.px) / 2
+            for y = text.y, text.y + text.px do for x = text.x - half, text.x + half do
+                T.ok(tone(map, x, y) == 255, ("%s: ink under %q"):format(map.name, text.text))
+            end end
+        end
+    end
+end)
+
+T.test("nothing is drawn on the frame", function()
+    for _, map in ipairs(charts) do
+        local w, h = map.ink.w, map.ink.h
+        local bare = Chart.frame(w, h)
+        for y = 0, h - 1 do for x = 0, w - 1 do
+            local rim = math.min(x, y, w - 1 - x, h - 1 - y)
+            if rim < map.margin * 0.7 then T.ok(map.ink.px[y * w + x] == bare.px[y * w + x], ("%s: at %d, %d"):format(map.name, x, y)) end
+        end end
+    end
+end)
+
+T.test("the ship of the current book lies in the water", function()
+    for _, map in ipairs(charts) do
+        T.ok(map.ship, map.name .. ": no ship")
+        local size = map.ship.size -- the whole ship, from the waves to the top of the masts
+        for across = -1.4, 1.4, 0.1 do for up = -1.65, 0.65, 0.1 do
+            T.ok(not map.land(map.ship.x + across * size, map.ship.y + up * size), map.name .. ": the ship ran aground")
+        end end
+    end
+end)
+
+T.test("capes that reach out past the landing place don't catch the ship either", function()
+    for _, first in ipairs{ 28, 84 } do -- two sheets on which they once did
+        local books = {}
+        for k = 1, first == 28 and 5 or 3 do books[k] = { title = "Book " .. first + k, author = "A" .. k, pages = 200 + 90 * k, read = 1, days = 5, status = "complete" } end
+        books[#books].status, books[#books].read, books[#books].current = "reading", 0.4, true
+        local map = Chart.draw{ sheet = { year = "2026", books = books, part = 1, parts = 1, pages = 1, days = 1 }, w = 758, h = 1024,
+            measure = function(t, px) return #t * px / 2 end }
+        for across = -1.4, 1.4, 0.1 do for up = -1.65, 0.65, 0.1 do
+            T.ok(not map.land(map.ship.x + across * map.ship.size, map.ship.y + up * map.ship.size), "aground at Book " .. first + #books)
+        end end
+    end
+end)
+
+T.test("the coast is solid as far as the book was read, and dashed beyond", function()
+    for _, map in ipairs(charts) do
+        for _, isle in ipairs(map.isles) do
+            if isle.shape then
+                local gaps, points, loop = { [true] = 0, [false] = 0 }, { [true] = 0, [false] = 0 }, isle.loops[1]
+                for i, p in ipairs(loop) do
+                    local q = loop[i % #loop + 1]
+                    local x, y, dark = (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, false
+                    local known = isle.known(x, y)
+                    for dy = 0, 1 do for dx = 0, 1 do dark = dark or tone(map, math.floor(x) + dx, math.floor(y) + dy) < (known and 110 or 190) end end
+                    points[known], gaps[known] = points[known] + 1, gaps[known] + (dark and 0 or 1)
+                end
+                local name = ("%s: %s"):format(map.name, isle.book.title)
+                T.equal(gaps[true], 0, name .. ": gaps in the known coast")
+                if isle.book.status == "complete" then T.equal(points[false], 0, name .. ": unknown coast of a finished book") end
+                if points[false] > 40 then
+                    local share = gaps[false] / points[false]
+                    T.ok(share > 0.15 and share < 0.7, ("%s: %.0f%% gaps in the unknown coast"):format(name, 100 * share))
+                end
+            end
+        end
+    end
+end)
+
+T.test("twice the pages, twice the land", function()
+    local map = draw({ year = "2026", part = 1, parts = 1, pages = 600, days = 9, books = {
+        { title = "A", author = "", pages = 200, read = 1, days = 3, status = "complete" },
+        { title = "B", author = "", pages = 400, read = 1, days = 3, status = "complete" } } }, 758, 1024)
+    T.ok(math.abs(map.isles[2].scale ^ 2 / map.isles[1].scale ^ 2 - 2) < 1e-6, "ratio of the areas")
+end)
+
+T.test("one giant book does not shrink the others to dots", function()
+    local books = sheet(12)
+    books.books[5].pages = 9000
+    for _, isle in ipairs(draw(books, 758, 1024).isles) do T.ok(isle.shape == nil or isle.scale > 38, isle.book.title .. " is tiny: " .. isle.scale) end
+end)
+
+T.test("no sea creature appears twice", function()
+    for _, map in ipairs(charts) do
+        local seen = {}
+        for _, c in ipairs(map.creatures) do T.ok(not seen[c.name], map.name .. ": two of " .. c.name); seen[c.name] = true end
+    end
+end)
+
+T.test("no line runs through a sea creature", function()
+    local seen = 0
+    for _, map in ipairs(charts) do
+        for _, c in ipairs(map.creatures) do
+            seen = seen + 1
+            for x = c.box[1], c.box[3] do for _, y in ipairs{ c.box[2], c.box[4] } do T.equal(tone(map, x, y), 255, map.name .. ": above or below the " .. c.name) end end
+            for y = c.box[2], c.box[4] do for _, x in ipairs{ c.box[1], c.box[3] } do T.equal(tone(map, x, y), 255, map.name .. ": beside the " .. c.name) end end
+        end
+    end
+    T.ok(seen > 20, "only " .. seen .. " creatures to look at")
+end)
+
+T.test("the sea is drawn along known shores only, so the unread part of a book looks unexplored", function()
+    local known, unknown = { 0, 0 }, { 0, 0 }
+    for _, map in ipairs(charts) do
+        local u = math.sqrt(map.ink.w * map.ink.h / (758 * 1024))
+        for _, isle in ipairs(map.isles) do
+            if isle.book.status == "reading" then
+                local loop = isle.loops[1]
+                for i = 1, #loop do
+                    local p, q = loop[i], loop[i % #loop + 1]
+                    local dx, dy = q[1] - p[1], q[2] - p[2]
+                    local d = math.sqrt(dx * dx + dy * dy)
+                    local along = isle.shape.along((p[1] - isle.x) / isle.scale, (p[2] - isle.y) / isle.scale)
+                    local group = along < isle.book.read - 0.1 and known or along > isle.book.read + 0.1 and unknown
+                    local x, y = p[1] + dy / d * 4.6 * u, p[2] - dx / d * 4.6 * u
+                    if group and d > 0 then group[1] = group[1] + 1; group[2] = group[2] + (tone(map, x, y) < 200 and 1 or 0) end
+                end
+            end
+        end
+    end
+    T.ok(known[2] / known[1] > 0.4, ("known shore: %.0f%% with a line"):format(100 * known[2] / known[1]))
+    T.ok(unknown[2] / unknown[1] < 0.04, ("unknown shore: %.0f%% with a line"):format(100 * unknown[2] / unknown[1]))
+end)
+
+T.test("a tap on an island finds its book, a tap on the title none", function()
+    for _, map in ipairs(charts) do
+        for _, isle in ipairs(map.isles) do
+            T.equal(map.book_at((isle.box[1] + isle.box[3]) / 2, (isle.box[2] + isle.box[4]) / 2), isle.book, map.name)
+        end
+        T.equal(map.book_at(map.margin + 4, map.margin + 4), nil)
+    end
+end)
+
+T.test("the work comes in small pieces, so the reader can still turn a page", function()
+    local last, worst = os.clock(), 0
+    local function pause() local now = os.clock(); worst = math.max(worst, now - last); last = now end
+    draw(sheet(32), 1264, 1680, pause)
+    draw(sheet(3), 1264, 1680, pause)
+    pause()
+    T.ok(worst < 0.08, ("longest piece %.3f s"):format(worst))
+end)
+
+T.test("small screens get fewer books on a sheet, because letters can't shrink with them", function()
+    T.equal(Chart.most_books(1264, 1680), 32)
+    T.equal(Chart.most_books(758, 1024), 32)
+    local small = Chart.most_books(600, 800)
+    T.ok(small >= 15 and small <= 30, "600x800 holds " .. small)
+    for _, map in ipairs(charts) do for _, text in ipairs(map.texts) do T.ok(text.px >= 13, "letters of " .. text.px) end end
+end)
+
+T.test("wherever the layout can't fit the names, they shrink before anything breaks", function()
+    for _, paper in ipairs{ { 600, 800 }, { 800, 480 }, { 480, 800 }, { 1024, 758 } } do
+        local most = Chart.most_books(paper[1], paper[2])
+        local map = draw(sheet(most), paper[1], paper[2])
+        T.equal(#map.isles, most, paper[1] .. "x" .. paper[2])
+    end
+end)
