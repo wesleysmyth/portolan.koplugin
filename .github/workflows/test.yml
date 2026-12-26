@@ -20,11 +20,14 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: step-security/msvc-dev-cmd@22c98154b708dbd743e6f27a933cf6ceba3305c4 # v1.13.1
-      - uses: leafo/gh-actions-lua@32909a2dea0a48c433aec79e7fcd31b4cd55800f # v13.1.0
-        with:
-          luaVersion: "luajit-2.1"
-      - run: luajit test/run.lua
+      - name: Get LuaJIT
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update -qq && sudo apt-get install -qq -y luajit > /dev/null ;;
+            macOS) brew install --quiet luajit ;;
+            Windows) /c/msys64/usr/bin/pacman -Sy --noconfirm mingw-w64-ucrt-x86_64-luajit && cygpath -w /c/msys64/ucrt64/bin >> "$GITHUB_PATH" ;;
+          esac
+      - run: luajit -v && luajit test/run.lua
       - name: The tests notice when somebody's islands change shape
         run: |
           sed -i.bak 's/REACH = 76, 1.55/REACH = 76, 1.56/' portolan/isle.lua
