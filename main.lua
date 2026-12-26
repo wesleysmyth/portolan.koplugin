@@ -144,7 +144,9 @@ function Portolan:draw_sleep_screen(pause)
     local w, h = paper()
     local sheets = self:sheets(w, h, pause)
     if #sheets == 0 then return false end
-    return Sleep.save(Painter.paint(sheets[Logbook.front(sheets)], w, h, pause).picture, mark)
+    local map = Painter.paint(sheets[Logbook.front(sheets)], w, h, pause)
+    pause(true) -- KOReader saves a picture in one go
+    return Sleep.save(map.picture, mark)
 end
 
 function Portolan:set_sleep_screen(on)

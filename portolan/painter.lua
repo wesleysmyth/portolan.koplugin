@@ -38,8 +38,8 @@ function Painter.paint(sheet, w, h, pause)
         local widget = letters(t.text, t.px, t.style)
         widget:paintTo(picture, math.floor(t.x - widget:getSize().w / 2 + 0.5), math.floor(t.y + t.px * 0.8 + 0.5) - widget:getBaseline())
         widget:free()
+        if pause then pause() end
     end
-    if pause then pause() end
     map.picture = picture -- it paints on the memory of map.ink, so both have to live equally long
     return map
 end

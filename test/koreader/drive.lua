@@ -174,6 +174,7 @@ function stories.chart()
 end
 
 function stories.sleep()
+    local kim = write_book("kim", "Kim", "Rudyard", "Kipling") -- not among the sample's books
     Device.supportsScreensaver = function() return true end -- the desktop build has the code but not the button
     local Screensaver = require("ui/screensaver")
     local Sleep = require("portolan/sleep")
@@ -214,6 +215,15 @@ function stories.sleep()
     check(read(Sleep.file) ~= first, "the next day, after more reading, it is drawn again")
     check(longest < 400, "the reader never waits long for it", ("longest wait %d ms"):format(longest))
     check(Sleep.is_on(), "and stays on")
+
+    write("-- after closing a book")
+    local before = read(Sleep.file)
+    read_a_book(kim)
+    add_reading(database(function(conn) return tonumber(conn:rowexec("SELECT id FROM book WHERE title = 'Kim'")) end), 90, os.time() - 500, 900)
+    check(read(Sleep.file) == before, "nothing is drawn while one reads")
+    close_book()
+    wait_until(function() return read(Sleep.file) ~= before end, 15)
+    check(read(Sleep.file) ~= before and not Sleep.is_old(require("portolan/source").mark()), "the picture is drawn again, with everything read by now")
 
     write("-- switching off")
     ui().portolan:set_sleep_screen(false)

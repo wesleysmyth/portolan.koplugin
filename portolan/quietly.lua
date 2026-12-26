@@ -8,12 +8,13 @@ local Quietly = {}
 local PIECE, REST = time.ms(60), 0.05 -- work this long, then leave the device to its reader for a moment
 local running = {}
 
--- work(pause) has to call pause() often. Only one work of the same name runs at a time.
+-- work(pause) has to call pause() often, and pause(true) before a step that takes long and can't be interrupted.
+-- Only one work of the same name runs at a time.
 function Quietly.run(name, work)
     if running[name] then return end
     local started
     local thread = coroutine.create(function()
-        work(function() if time.now() - started > PIECE then coroutine.yield() end end)
+        work(function(now) if now or time.now() - started > PIECE then coroutine.yield() end end)
     end)
     local function continue()
         started = time.now()
