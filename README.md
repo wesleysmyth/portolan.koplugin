@@ -10,6 +10,8 @@ A portolan is a sea chart of the Middle Ages, drawn by hand from what sailors ha
 
 **No KOReader? [Draw your chart in the browser](https://wesleysmyth.github.io/portolan.koplugin/)** from a Goodreads or StoryGraph export, or type your books. A book gets the same island there and here.
 
+**Want to see your own chart before you install anything?** Open `koreader/settings/statistics.sqlite3` from your e-reader on the same page. It is read in your browser and not sent anywhere.
+
 ## How to read it
 
 | On the chart | In your reading |
