@@ -9,6 +9,7 @@ Plain files, no build step and no packages:
 - `statistics.js`: reads KOReader's `statistics.sqlite3`
 - `picture.js`: puts drawing and letters together
 - `page.js`: everything you can press
+- the `.txt` file with the long name: tells search engines that announcements of this page come from its owner ([IndexNow](https://www.indexnow.org/documentation)). It is no secret
 
 Run it with `python3 -m http.server` in this folder. Tests:
 

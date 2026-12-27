@@ -111,7 +111,7 @@ const name = () => `books-${(year.trim() || "chart").replace(/[^\p{L}\p{N}]+/gu,
 $("save").addEventListener("click", async () => {
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await picture()), download: name() });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  $("done").textContent = "Saved.";
+  $("done").innerHTML = 'Saved. Portolan is open source, <a href="https://github.com/wesleysmyth/portolan.koplugin">the code is on GitHub</a>.';
 });
 if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] })) {
   $("share").hidden = false;
