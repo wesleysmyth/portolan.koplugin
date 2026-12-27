@@ -55,7 +55,7 @@ summary { cursor: pointer; color: var(--red); width: max-content; max-width: 100
 #add { margin-top: 12px; }
 
 .choices { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
-fieldset { border: 0; margin: 0; padding: 0; display: flex; align-items: center; gap: 8px; } legend { float: left; padding: 0; margin-right: 8px; }
+#papers { display: flex; align-items: center; gap: 8px; } #which { margin-right: 8px; }
 #papers label { position: relative; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer; }
 #papers input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
 #papers label:has(:checked) { box-shadow: 0 0 0 2px var(--table), 0 0 0 4px var(--red); } #papers label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 5px; }

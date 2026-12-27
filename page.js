@@ -4,7 +4,7 @@ import { booksFromKindle, booksFromSessions } from "./kindle.js";
 import { booksFromKobo, isKobo } from "./kobo.js";
 import { booksFromLibby } from "./libby.js";
 import { booksFrom, clean, fillYears, frontYear, pack, textOf, unpack } from "./lists.js";
-import { fontsFor, paint, PAPERS } from "./picture.js";
+import { fontsFor, paint, PAPERS, readable } from "./picture.js";
 import { booksFromStatistics } from "./statistics.js";
 import { isZip } from "./zip.js";
 
@@ -37,7 +37,7 @@ async function redraw() {
   try { shown = paint($("paper"), chosen, w, h, paper, $("credit").checked); } catch (e) { trouble = e.message; }
   $("wait").hidden = true;
   ready = null;
-  if (!trouble && !$("share").hidden) picture().then((b) => { if (mine === turn) ready = new File([b], name(), { type: "image/png" }); });
+  if (!trouble && !$("share").hidden) prepare().catch(() => {});
   $("done").textContent = trouble || (shown < list.length ? `Only the last ${shown} books fit on this size. A4 has the most room.` : "");
 }
 let soon;
@@ -163,16 +163,22 @@ $("clear").addEventListener("click", () => { if ((books.length > 1 || undated.le
 $("own").addEventListener("click", () => { history.replaceState(null, "", location.pathname); guest = false; start(); });
 
 // ---- taking it along ----
-const picture = () => new Promise((good, bad) => $("paper").toBlob((b) => (b ? good(b) : bad(new Error("no picture"))), "image/png"));
+const picture = () => new Promise((good, bad) => {
+  if (!readable()) bad(new Error("To protect you, this browser hides the picture from the page, so the file would be blank. Allow it with the small icon next to the address and press the button again, or take a screenshot."));
+  else $("paper").toBlob((b) => (b ? good(b) : bad(new Error("This browser couldn’t make a file of the picture. Take a screenshot instead."))), "image/png");
+});
+const prepare = (mine = turn) => picture().then((b) => { if (mine === turn) ready = new File([b], name(), { type: "image/png" }); });
 const name = () => `books-${(year.trim() || "chart").replace(/[^\p{L}\p{N}]+/gu, "-")}.png`;
 $("save").addEventListener("click", async () => {
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await picture()), download: name() });
+  let file = ready;
+  try { file ??= await picture(); } catch (e) { $("done").textContent = e.message; return; }
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: name() });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   $("done").innerHTML = 'Saved. Portolan is open source, <a href="https://github.com/wesleysmyth/portolan.koplugin">the code is on GitHub</a>.';
 });
 if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] })) {
   $("share").hidden = false;
-  $("share").addEventListener("click", async () => { if (ready) try { await navigator.share({ files: [ready] }); } catch (e) { if (e.name !== "AbortError") $("done").textContent = "Sharing didn’t work here. Save the picture instead."; } });
+  $("share").addEventListener("click", async () => { if (!ready) prepare().catch((e) => { $("done").textContent = e.message; }); else try { await navigator.share({ files: [ready] }); } catch (e) { if (e.name !== "AbortError") $("done").textContent = "Sharing didn’t work here. Save the picture instead."; } });
 }
 $("link").addEventListener("click", async () => {
   let link = "", copied;

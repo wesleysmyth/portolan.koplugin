@@ -19,6 +19,13 @@ export async function fontsFor({ year, books }) { // each font comes in two file
   try { await Promise.all([document.fonts.load(font(20, "name"), all), document.fonts.load(font(20, "title"), all)]); } catch { /* then the chart gets another serif */ }
 }
 
+// Some browsers never show a page what it has painted, so that nobody can recognise the device by it. A picture saved there would be blank. Slight noise is fine.
+export function readable() {
+  const ctx = Object.assign(document.createElement("canvas"), { width: 16, height: 1 }).getContext("2d");
+  ctx.fillRect(0, 0, 8, 1);
+  return ctx.getImageData(0, 0, 16, 1).data.every((v, i) => i % 4 < 3 || v > 127 === i < 32); // the left half is painted, the right half is empty
+}
+
 // Returns how many books, counted from the last, had room.
 export function paint(canvas, { year, books, days = null, together = false }, w, h, paper, credit) {
   const strip = credit ? Math.round(Math.sqrt(w * h) * 0.0165) : 0, shown = books.slice(-mostBooks(w, h)), [, back, front, red] = PAPERS[paper];
