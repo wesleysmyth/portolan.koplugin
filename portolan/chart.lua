@@ -26,27 +26,46 @@ function Chart.most_books(w, h)
     return floor(FULL_SHEET * shrink * shrink)
 end
 
--- Paper with the frame of a chart: two lines with black and white steps between them, and a thick line inside.
-function Chart.frame(w, h)
-    local ink, m, u = Ink.new(w, h), floor(min(w, h) * 0.055), unit(w, h)
+-- The frame's measures from the edge of the paper inwards: two lines, a and b, with black and white steps between them, and a thick line, c.
+local function rim(w, h)
+    local m, u = floor(min(w, h) * 0.055), unit(w, h)
     local a, b, c = floor(m * 0.3), floor(m * 0.52), floor(m * 0.68)
-    local function box(d, thick)
-        thick = max(1, floor(thick + 0.5)) - 1
-        ink:bar(d, d, w - 1 - d, d + thick); ink:bar(d, h - 1 - d - thick, w - 1 - d, h - 1 - d)
-        ink:bar(d, d, d + thick, h - 1 - d); ink:bar(w - 1 - d - thick, d, w - 1 - d, h - 1 - d)
-    end
     local function steps(long) return 2 * floor((long - 2 * b) / (52 * u) / 2 + 0.5) + 1 end -- an odd number, so all corners look alike
-    local across, down = steps(w), steps(h)
-    for k = 0, across - 1, 2 do
-        local x1, x2 = b + (w - 1 - 2 * b) * k / across, b + (w - 1 - 2 * b) * (k + 1) / across
+    local function thick(line) return max(1, floor(line * u + 0.5)) end
+    return { margin = m, a = a, b = b, c = c, across = steps(w), down = steps(h), thick = { a = thick(1.3), b = thick(1.1), c = thick(2.2) } }
+end
+
+-- Paper with the frame of a chart.
+function Chart.frame(w, h)
+    local ink, r = Ink.new(w, h), rim(w, h)
+    local a, b = r.a, r.b
+    for k = 0, r.across - 1, 2 do
+        local x1, x2 = b + (w - 1 - 2 * b) * k / r.across, b + (w - 1 - 2 * b) * (k + 1) / r.across
         ink:bar(x1, a, x2, b); ink:bar(x1, h - 1 - b, x2, h - 1 - a)
     end
-    for k = 0, down - 1, 2 do
-        local y1, y2 = b + (h - 1 - 2 * b) * k / down, b + (h - 1 - 2 * b) * (k + 1) / down
+    for k = 0, r.down - 1, 2 do
+        local y1, y2 = b + (h - 1 - 2 * b) * k / r.down, b + (h - 1 - 2 * b) * (k + 1) / r.down
         ink:bar(a, y1, b, y2); ink:bar(w - 1 - b, y1, w - 1 - a, y2)
     end
-    box(a, 1.3 * u); box(b, 1.1 * u); box(c, 2.2 * u)
-    return ink, m
+    for line, thick in pairs(r.thick) do
+        local d, t = r[line], thick - 1
+        ink:bar(d, d, w - 1 - d, d + t); ink:bar(d, h - 1 - d - t, w - 1 - d, h - 1 - d)
+        ink:bar(d, d, d + t, h - 1 - d); ink:bar(w - 1 - d - t, d, w - 1 - d, h - 1 - d)
+    end
+    return ink, r.margin
+end
+
+-- Where a saved picture names its source, like the printer on an old map: in the middle of the lower frame, which is broken there from step to step.
+-- Returns the gap (its first and last points), how thick the lines are that close it at both ends, and the text.
+function Chart.imprint(w, h, text, measure)
+    local r = rim(w, h)
+    local px, step = floor(r.c / 2), (w - 1 - 2 * r.b) / r.across
+    local steps = 2 * ceil(((measure(text, px, "name") + 1.5 * px) / step - 1) / 2) + 1 -- odd, because there is a step in the middle
+    local x1 = floor((w - 1 - steps * step) / 2 + 0.5)
+    return {
+        gap = { x1, h - r.b - r.thick.b, w - 1 - x1, h - 1 - r.a }, thick = r.thick.a,
+        text = { text = text, x = (w - 1) / 2, y = floor(h - 1 - (r.a + r.b) / 2 - 0.54 * px + 0.5), px = px, style = "name" },
+    }
 end
 
 local function thousands(n)

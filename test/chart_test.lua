@@ -199,3 +199,31 @@ T.test("wherever the layout can't fit the names, they shrink before anything bre
         T.equal(#map.isles, most, paper[1] .. "x" .. paper[2])
     end
 end)
+
+T.test("the imprint of a saved picture breaks the lower frame from step to step, and touches nothing else", function()
+    for _, paper in ipairs{ { 600, 800 }, { 758, 1024 }, { 1072, 1448 }, { 1264, 1680 }, { 1680, 1264 }, { 1860, 2480 } } do
+        local w, h = paper[1], paper[2]
+        local name, bare, mark = w .. "x" .. h, Chart.frame(w, h), Chart.imprint(w, h, "somebody.example.com/portolan.koplugin", measure)
+        local x1, y1, x2, y2 = unpack(mark.gap)
+        local function clean(y) for x = x1, x2 do if bare.px[y * w + x] ~= 255 then return false end end return true end
+        T.equal(x1 + x2, w - 1, name .. ": middle of the gap, twice")
+        T.ok(clean(y1 - 1) and clean(y2 + 1), name .. ": a piece of the frame is left above or below the gap")
+
+        local borders, middle = {}, math.floor((y1 + y2) / 2) * w
+        for x = 1, w - 1 do borders[x] = bare.px[middle + x] ~= bare.px[middle + x - 1] end
+        T.ok((borders[x1 - 1] or borders[x1] or borders[x1 + 1]) and (borders[x2] or borders[x2 + 1] or borders[x2 + 2]), name .. ": the gap ends in the middle of a step")
+
+        local white, lines = x1, 0
+        repeat white = white + 1 until bare.px[middle + white] == 255
+        for y = y1, y2 do if bare.px[y * w + white] == 0 and bare.px[(y - 1) * w + white] == 255 then lines = lines + 1 end end
+        T.equal(lines, 2, name .. ": lines in the gap, the thick one is not to be broken")
+
+        local text = mark.text
+        local half = measure(text.text, text.px) / 2
+        T.ok(text.x - half > x1 + 3 and text.x + half < x2 - 3, name .. ": the letters touch the ends of the gap")
+        for y = text.y, text.y + math.ceil(text.px * 1.1) do -- from the top of an l to the foot of a p
+            T.ok(y < h and (y >= y1 and y <= y2 or clean(y)), name .. ": the letters touch the thick line or leave the paper")
+        end
+        T.ok(text.px >= 11, name .. ": letters of " .. text.px)
+    end
+end)

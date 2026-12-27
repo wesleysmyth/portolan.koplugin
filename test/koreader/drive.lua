@@ -33,6 +33,16 @@ local function key(name) os.execute("xdotool key " .. name); wait(0.8) end
 local function read(file) local f = io.open(file, "rb"); if not f then return end; local all = f:read("*a"); f:close(); return all end
 local function show() ui():handleEvent(Event:new("ShowPortolan")); wait(0.4) end
 
+-- How many points differ between two pictures, and the first row in which one does.
+local function differing(a, b)
+    local points, first = 0
+    for y = 0, a:getHeight() - 1 do for x = 0, a:getWidth() - 1 do
+        if a:getPixel(x, y):getColor8().a ~= b:getPixel(x, y):getColor8().a then points, first = points + 1, first or y end
+    end end
+    return points, first
+end
+local function load_picture(file) return require("ui/renderimage"):renderImageFile(file, false) end
+
 local function find_button(dialog, text)
     for _, row in ipairs(dialog and dialog.buttons or {}) do for _, b in ipairs(row) do if b.text and b.text:find(text, 1, true) then return b end end end
 end
@@ -74,16 +84,20 @@ end
 -- Three stories that don't need each other, so run.sh can play them at the same time.
 local stories = {}
 
+local function menu_items()
+    local menu = ui().menu
+    if not menu.tab_item_table then menu:setUpdateItemTable() end -- as KOReader does when the menu is opened for the first time
+    for _, tab in ipairs(menu.tab_item_table) do for _, item in ipairs(tab) do
+        if item.text and item.text:find("Portolan", 1, true) then return item.sub_item_table end
+    end end
+end
+
 local function menu_texts()
     local menu = ui().menu
     menu:onShowMenu()
     wait(0.5)
     local texts = {}
-    for _, tab in ipairs(menu.tab_item_table) do for _, item in ipairs(tab) do
-        if item.text and item.text:find("Portolan", 1, true) then
-            for _, sub in ipairs(item.sub_item_table) do texts[#texts + 1] = sub.text end
-        end
-    end end
+    for i, item in ipairs(menu_items()) do texts[i] = item.text end
     picture("menu")
     menu:onCloseFileManagerMenu()
     wait(0.5)
@@ -118,7 +132,7 @@ function stories.chart()
     write("-- nothing read yet")
     check(ui().portolan ~= nil, "the plugin is loaded")
     local texts = menu_texts()
-    check(texts == "Show the chart, Show a sample chart, How to read the chart", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
+    check(texts == "Show the chart, Show a sample chart, Web address on saved pictures, How to read the chart", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
     show()
     local box = top()
     check(box.text and box.text:find("no book to draw yet"), "without books it explains itself")
@@ -162,15 +176,43 @@ function stories.chart()
 
     write("-- saving")
     click(view.map.margin + 8, view.map.margin + 8)
-    local save = find_button(top(), "Save picture")
-    check(save ~= nil, "a tap on the title offers the choices")
+    check(find_button(top(), "Save picture") ~= nil, "a tap on the title offers the choices")
     check(not find_button(top(), "sleep screen"), "without a sleep screen here")
     picture("choices")
-    if save then save.callback() end
-    wait(1)
-    local saved
-    for name in lfs.dir(DataStorage:getFullDataDir() .. "/screenshots") do if name:match("^Portolan_") then saved = DataStorage:getFullDataDir() .. "/screenshots/" .. name end end
-    check(saved and read(saved):sub(2, 4) == "PNG", "the picture is saved", saved and saved:match("[^/]+$"))
+    local known = {}
+    local function save(name)
+        local button = find_button(top(), "Save picture")
+        if button then button.callback() end
+        wait(1.2) -- the names of the files count in seconds
+        if top().text then UIManager:close(top()) end
+        local folder = DataStorage:getFullDataDir() .. "/screenshots/"
+        for file in lfs.dir(folder) do
+            if file:match("^Portolan_") and not known[file] then
+                known[file] = true
+                os.execute(("cp '%s%s' '%s/pictures/%s.png'"):format(folder, file, OUT, name))
+                return load_picture(folder .. file), file
+            end
+        end
+    end
+    local shown = view.map.picture:copy()
+    local saved, name = save("saved")
+    check(saved ~= nil, "the picture is saved", name)
+    check(saved:getWidth() == w and saved:getHeight() == h, "as large as the screen, so devices that sleep behind a picture can use it as it is")
+    local points, first = differing(saved, shown)
+    check(points > 0 and first > h - 1 - view.map.margin * 0.68, "it differs from the chart in the lower frame only", ("%d points, the first in row %s of %d"):format(points, tostring(first), h))
+    local row, changes = math.floor(h - 1 - view.map.margin * 0.41), 0
+    for x = math.floor(w * 0.4), math.floor(w * 0.6) do if (saved:getPixel(x, row):getColor8().a < 128) ~= (saved:getPixel(x - 1, row):getColor8().a < 128) then changes = changes + 1 end end
+    check(changes > 20, "where the address stands", changes .. " changes between ink and paper in one row")
+    check(differing(view.map.picture, shown) == 0, "the chart on the display stays as it was")
+
+    local switch
+    for _, item in ipairs(menu_items()) do if item.text == "Web address on saved pictures" then switch = item end end
+    check(switch and switch.checked_func(), "the address is on at first")
+    if switch then switch.callback() end
+    check(switch and not switch.checked_func(), "and can be switched off")
+    click(view.map.margin + 8, view.map.margin + 8)
+    saved = save("saved-without-address")
+    check(saved and differing(saved, shown) == 0, "then the saved picture is the chart, point for point")
 end
 
 function stories.sleep()
@@ -199,9 +241,14 @@ function stories.sleep()
     check(tonumber(differ:match("^[%d.e+]+")) == 0, "the sleeping screen is the chart, point for point, without KOReader's message on it", differ .. " points differ")
     Screensaver:close()
     wait(0.5)
+    local paper_w, paper_h = Device.screen:getWidth(), Device.screen:getHeight()
+    local sheets = ui().portolan:sheets(paper_w, paper_h, function() end)
+    local plain = require("portolan/painter").paint(sheets[require("portolan/logbook").front(sheets)], paper_w, paper_h)
+    check(differing(load_picture(Sleep.file), plain.picture) == 0, "and there is no address on it")
 
     write("-- no room on the device")
     local half = { writePNG = function(_, file) local f = io.open(file, "wb"); f:write(first:sub(1, math.floor(#first / 2))); f:close() end } -- KOReader doesn't report a full disk
+    G_reader_settings:makeFalse("portolan_address") -- this picture can only be written, not copied
     check(not Sleep.save(half, "half") and read(Sleep.file) == first and Sleep.is_old("half"), "half a picture never replaces a good one")
     ui().portolan:save_picture(half, { year = "1999" })
     wait(0.3)

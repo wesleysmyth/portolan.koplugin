@@ -25,6 +25,8 @@ local _ = require("gettext")
 
 local Screen = Device.screen
 
+local ADDRESSED = "portolan_address" -- in KOReader's settings; missing means yes
+
 local Portolan = WidgetContainer:extend{ name = "portolan", is_doc_only = false }
 
 local function no_pause() end
@@ -43,6 +45,12 @@ function Portolan:addToMainMenu(menu_items)
     local items = {
         { text = _("Show the chart"), callback = function() self:onShowPortolan() end },
         { text = _("Show a sample chart"), callback = function() self:show_sample() end },
+        {
+            text = _("Web address on saved pictures"),
+            help_text = _("One small line in the lower frame tells whoever sees the picture where it comes from. It is only on pictures you save, never on the chart in KOReader or on the sleep screen."),
+            checked_func = function() return G_reader_settings:nilOrTrue(ADDRESSED) end,
+            callback = function() G_reader_settings:flipNilOrTrue(ADDRESSED) end,
+        },
         { text = _("How to read the chart"), keep_menu_open = true, callback = function() self:explain() end },
     }
     if Device:supportsScreensaver() then -- KOReader hides its own sleep screen settings elsewhere, too
@@ -131,7 +139,7 @@ function Portolan:save_picture(picture, sheet)
     local folder = G_reader_settings:readSetting("screenshot_dir") or DataStorage:getFullDataDir() .. "/screenshots"
     util.makePath(folder)
     local file = ("%s/Portolan_%s_%s.png"):format(folder:gsub("/$", ""), sheet.year, os.date("%Y-%m-%d_%H%M%S"))
-    local saved = Painter.save(picture, file)
+    local saved = Painter.save(G_reader_settings:nilOrTrue(ADDRESSED) and Painter.addressed(picture) or picture, file)
     UIManager:show(InfoMessage:new{ text = T(saved and _("Saved as\n%1") or _("Could not save\n%1"), file) })
 end
 
