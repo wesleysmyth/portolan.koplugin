@@ -1,7 +1,7 @@
 // usage: node --test test/lists.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { booksFrom, frontYear, pack, parseCsv, sheetOf, unpack } from "../lists.js";
+import { booksFrom, frontYear, pack, parseCsv, sheetOf, textOf, unpack } from "../lists.js";
 
 const GOODREADS = `Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies
 1,"Dune (Dune, #1)",Frank Herbert,"Herbert, Frank",,"=""0441172717""","=""9780441172719""",5,4.27,Ace,Paperback,658,2019,1965,2026/03/02,2026/01/01,,,read,"Loved it,
@@ -34,6 +34,49 @@ Later,Somebody,,1,paperback,to-read,2026/01/01,,,0,,,,No
 `, 2026);
   assert.deepEqual(years.get("2026"), [{ title: "Good Omens", author: "Terry Pratchett", pages: 0, status: "complete" }, { title: "Pale Fire", author: "Vladimir Nabokov", pages: 0, status: "abandoned" }]);
   assert.equal(sheetOf("2026", years.get("2026")).pages, null, "a total that is only guessed must not be printed");
+});
+const short = (list) => (list || []).map((b) => [b.title, b.author, b.pages, b.status]);
+test("a BookWyrm export: names with underscores, shelves of one's own, and a day of stopping", () => {
+  const { years, undated } = booksFrom(`title,author_text,remote_id,openlibrary_key,inventaire_id,librarything_key,goodreads_key,bnf_id,viaf,wikidata,asin,aasin,isfdb,isbn_10,isbn_13,oclc_number,pages,start_date,finish_date,stopped_date,rating,review_name,review_cw,review_content,review_published,shelf,shelf_name,shelf_date
+Emma,Jane Austen,https://books.example/book/1,,,,,,,,,,,,,,474,2026-01-02,2026-01-20,,4.0,,,,,read,Read,2026-01-20
+Dracula,Bram Stoker,https://books.example/book/2,,,,,,,,,,,,,,418,2026-10-01,2026-10-31,,,,,,,for-october-7,For October,2026-01-01
+Ulysses,James Joyce,https://books.example/book/3,,,,,,,,,,,,,,783,2026-02-01,,2026-02-03,,,,,,stopped-reading,Stopped Reading,2026-02-03
+Clarissa,Samuel Richardson,https://books.example/book/4,,,,,,,,,,,,,,1534,2026-03-01,,2026-03-02,,,,,,bricks-9,Bricks,2026-01-01
+Moby-Dick,Herman Melville,https://books.example/book/5,,,,,,,,,,,,,,720,2026-11-01,,,,,,,,reading,Currently Reading,2026-11-01
+Someday,A. Writer,https://books.example/book/6,,,,,,,,,,,,,,300,,,,,,,,,to-read,To Read,2026-11-01
+`, 2026);
+  assert.deepEqual(short(years.get("2026")), [["Emma", "Jane Austen", 474, "complete"], ["Ulysses", "James Joyce", 783, "abandoned"], ["Clarissa", "Samuel Richardson", 1534, "abandoned"],
+    ["Dracula", "Bram Stoker", 418, "complete"], ["Moby-Dick", "Herman Melville", 720, "reading"]]);
+  assert.equal(undated, 0);
+});
+test("an Openreads export: several readings in one field, and what lies in its trash stays there", () => {
+  const { years } = booksFrom(`title,subtitle,author,description,status,favourite,deleted,rating,pages,publication_year,isbn,olid,tags,my_review,notes,book_format,readings,date_added,date_modified
+Emma,,Jane Austen,,finished,false,false,4.0,474,1815,,,classics|||||owned,,,paperback,2024-03-01T00:00:00.000|2024-03-09T00:00:00.000|;2026-01-02T00:00:00.000|2026-01-20T00:00:00.000|36000000,2024-03-01T13:01:12.937,2026-01-20T13:01:12.937
+Dracula,,Bram Stoker,,finished,false,true,,418,1897,,,,,,ebook,|2026-02-10T00:00:00.000|,2026-02-01T13:01:12.937,2026-02-10T13:01:12.937
+Ulysses,,James Joyce,,abandoned,false,false,,783,1922,,,,,,paperback,2026-03-01T00:00:00.000|2026-03-03T00:00:00.000|,2026-03-01T13:01:12.937,2026-03-03T13:01:12.937
+Moby-Dick,,Herman Melville,,in_progress,false,false,,720,1851,,,,,,paperback,2026-11-01T00:00:00.000||,2026-11-01T13:01:12.937,2026-11-01T13:01:12.937
+Someday,,A. Writer,,planned,false,false,,300,2003,,,,,,paperback,,2026-11-01T13:01:12.937,2026-11-01T13:01:12.937
+`, 2026);
+  assert.deepEqual([...years.keys()], ["2026"]);
+  assert.deepEqual(short(years.get("2026")), [["Emma", "Jane Austen", 474, "complete"], ["Ulysses", "James Joyce", 783, "abandoned"], ["Moby-Dick", "Herman Melville", 720, "reading"]]);
+});
+test("a Hardcover export: translators behind the author, one date for each reading", () => {
+  const { years } = booksFrom(`Title,Author,Series,Status,Privacy,Hardcover Book ID,Hardcover Edition ID,ISBN 10,ISBN 13,ASIN,Media,Country Code,Language Code,Binding,Pages,Duration in Seconds,Publish Date,Publisher,Genres,Moods,Tags,Content Warnings,Lists,Date Added,Date Started,Date Finished,Rating,Review,Review Contains Spoilers,Sponsored Review,Review Date,Review URL,Review Media URL,Private Notes,Owned,Compilation,Review Slate
+The Trial,"Franz Kafka, Breon Mitchell (Translator)",,Read,Public,1,1,,,,Book,us,en,,255,,1998-05-25,Schocken,,,,,"Owned, Prague (#2)",2025-01-10,"2024-05-01, 2026-01-02","2024-05-09, 2026-01-20",4.5,,false,false,2026-01-20T17:21:40Z,,,,true,No,{}
+Ulysses,James Joyce,,Did Not Finish,Public,2,2,,,,Book,us,en,,783,,1922-02-02,,,,,,,2026-02-01,2026-02-01,2026-02-03,,,false,false,,,,,false,No,{}
+Moby-Dick,Herman Melville,,Currently Reading,Public,3,3,,,,Book,us,en,,720,,1851-10-18,,,,,,,2026-11-01,2026-11-01,,,,false,false,,,,,false,No,{}
+Someday,A. Writer,,Want to Read,Public,4,4,,,,Book,us,en,,300,,2003-01-01,,,,,,,2026-11-01,,,,,false,false,,,,,false,No,{}
+`, 2026);
+  assert.deepEqual(short(years.get("2026")), [["The Trial", "Franz Kafka", 255, "complete"], ["Ulysses", "James Joyce", 783, "abandoned"], ["Moby-Dick", "Herman Melville", 720, "reading"]]);
+});
+test("a LibraryThing export: tabs, and authors the other way round", () => {
+  const { years } = booksFrom("Book Id\tTitle\tSort Character\tPrimary Author\tPrimary Author Role\tSecondary Author\tPublication\tDate\tPage Count\tAcquired\tDate Started\tDate Read\tCollections\n" +
+    "1\tHopscotch\t1\tCortázar, Julio\t\t\tPantheon (1987)\t1987\t576 \t[2025-12-24]\t[2026-01-02]\t[2026-01-20]\tYour library\n2\tSaga\t1\tSnorri\t\t\t\t1987\t\t\t\t[2026-02-20]\tYour library\n", 2026);
+  assert.deepEqual(short(years.get("2026")), [["Hopscotch", "Julio Cortázar", 576, "complete"], ["Saga", "Snorri", 0, "complete"]]);
+});
+test("letters survive, whether a file is in UTF-8, from an older program or from Excel", () => {
+  const text = "Title\tPrimary Author\nMarelle\tCortázar, Julio\n", utf16 = new Uint8Array(new Uint16Array([0xfeff, ...[...text].map((c) => c.charCodeAt(0))]).buffer);
+  for (const bytes of [new TextEncoder().encode(text), new TextEncoder().encode("\uFEFF" + text), Uint8Array.from(text, (c) => c.charCodeAt(0)), utf16]) assert.equal(textOf(bytes), text);
 });
 test("other separators and dates", () => {
   assert.deepEqual(parseCsv("\uFEFFTitle;Author\r\n\"a;b\";c\r\n"), [["Title", "Author"], ["a;b", "c"]]);

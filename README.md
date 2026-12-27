@@ -1,6 +1,6 @@
 # The web page of Portolan
 
-https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads or StoryGraph, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
+https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads, StoryGraph, Hardcover, BookWyrm, LibraryThing or Openreads, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
 
 Plain files, no build step and no packages:
 

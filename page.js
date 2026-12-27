@@ -1,4 +1,4 @@
-import { booksFrom, clean, frontYear, pack, unpack } from "./lists.js";
+import { booksFrom, clean, frontYear, pack, textOf, unpack } from "./lists.js";
 import { fontsFor, paint, PAPERS } from "./picture.js";
 import { booksFromStatistics, isDatabase } from "./statistics.js";
 
@@ -75,7 +75,7 @@ async function openFile(file) {
   if (!file) return;
   try {
     if (file.size > 3e8) throw new Error("This file is too large to be a list of books.");
-    const bytes = new Uint8Array(await file.arrayBuffer()), reader = isDatabase(bytes), found = reader ? booksFromStatistics(bytes) : booksFrom(new TextDecoder().decode(bytes), new Date().getFullYear());
+    const bytes = new Uint8Array(await file.arrayBuffer()), reader = isDatabase(bytes), found = reader ? booksFromStatistics(bytes) : booksFrom(textOf(bytes), new Date().getFullYear());
     if (!found.years.size) throw new Error(reader ? "No book in these statistics was open for ten minutes yet." : found.undated ? `None of the ${found.undated} finished books in this file has a date, so there is no year to draw.` : "There is no finished book in this file.");
     years = found.years;
     listYears();

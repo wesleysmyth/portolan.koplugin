@@ -17,13 +17,19 @@ export function parseCsv(text) {
   return rows.filter((r) => r.some((f) => f.trim() !== ""));
 }
 
-const COLUMNS = { // the names that Goodreads, StoryGraph and others give them, best first
-  title: ["title", "book title", "book"], author: ["author", "authors", "primary author", "author name", "author(s)"],
+// Most sites write UTF-8. A list that was saved again in Excel has the older Windows letters, or UTF-16.
+export function textOf(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return new TextDecoder("windows-1252").decode(bytes); }
+}
+
+const COLUMNS = { // the names that book sites and apps give them, best first; underscores count as spaces
+  title: ["title", "book title", "book"], author: ["author", "authors", "primary author", "author name", "author(s)", "author text"],
   pages: ["number of pages", "pages", "page count", "num pages", "pagecount"],
-  date: ["date read", "last date read", "date finished", "finished", "finished on", "finish date", "end date", "read date", "dates read"],
-  status: ["exclusive shelf", "read status", "status", "shelf", "reading status"], shelves: ["bookshelves", "tags"],
+  date: ["date read", "last date read", "date finished", "finished", "finished on", "finish date", "end date", "read date", "dates read", "stopped date", "readings"],
+  status: ["exclusive shelf", "read status", "status", "shelf", "reading status"], shelves: ["bookshelves", "tags"], stopped: ["stopped date"], deleted: ["deleted"],
 };
-const GAVE_UP = /^(did.?not.?finish(ed)?|dnf|abandoned|gave.?up|given.?up|unfinished)$/i; // a whole shelf name: "unfinished-tales" is something else
+const GAVE_UP = /^(did.?not.?finish(ed)?|dnf|abandoned|gave.?up|given.?up|unfinished|stopped(.?reading)?)$/i; // a whole shelf name: "unfinished-tales" is something else
 
 function dateOf(text) { // a number that sorts, or 0. Of several dates the last one counts
   let best = 0;
@@ -35,21 +41,23 @@ function dateOf(text) { // a number that sorts, or 0. Of several dates the last 
 // Returns { years: Map(year -> books in the order of reading), undated } or throws an Error made for reading.
 export function booksFrom(text, thisYear) {
   const [head, ...rows] = parseCsv(text);
-  const names = (head || []).map((h) => h.trim().toLowerCase()), at = {};
+  const names = (head || []).map((h) => h.trim().toLowerCase().replaceAll("_", " ")), at = {};
   for (const [key, known] of Object.entries(COLUMNS)) at[key] = names.indexOf(known.find((k) => names.includes(k)));
   const dates = COLUMNS.date.map((k) => names.indexOf(k)).filter((i) => i >= 0);
-  if (at.title < 0) throw new Error("This file has no column called “Title”. Is it the CSV file from Goodreads or StoryGraph, or statistics.sqlite3 from KOReader?");
+  if (at.title < 0) throw new Error("This file has no column called “Title”. Is it the file that your book site or app exports, or statistics.sqlite3 from KOReader?");
   if (at.date < 0 && at.status < 0) throw new Error("This file doesn’t say when the books were read, so they can’t be sorted into years.");
   const years = new Map(), get = (row, key) => (at[key] < 0 ? "" : (row[at[key]] || "").trim());
   let undated = 0;
   const found = [];
   for (const row of rows) {
     const title = get(row, "title"), shelf = get(row, "status").toLowerCase(), date = dates.reduce((found, i) => found || dateOf(row[i]), 0);
-    if (!title) continue;
-    const status = [shelf, ...get(row, "shelves").split(",")].some((s) => GAVE_UP.test(s.trim())) ? "abandoned" : /current|reading now|^reading/.test(shelf) ? "reading" : /^(to|want|plan|up next|paused|wish)/.test(shelf) ? "" : "complete";
+    if (!title || get(row, "deleted").toLowerCase() === "true") continue;
+    const stopped = dateOf(get(row, "stopped")) > 0 && !dateOf(get(row, "date"));
+    const status = stopped || [shelf, ...get(row, "shelves").split(",")].some((s) => GAVE_UP.test(s.trim())) ? "abandoned" : /current|reading now|^reading|in.progress/.test(shelf) ? "reading" : /^(to|want|plan|up next|paused|wish)/.test(shelf) ? "" : "complete";
     if (!status) continue;
     if (status !== "reading" && !date) { undated++; continue; }
-    found.push({ title, author: get(row, "author").split(/,(?! (?:jr|sr|ph))|;/i)[0].replace(/\s+/g, " ").trim(), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, date: status === "reading" ? thisYear * 10000 + 9999 : date });
+    const author = names[at.author] === "primary author" ? get(row, "author").replace(/^([^,]+), (.+)$/, "$2 $1") : get(row, "author"); // LibraryThing turns them round
+    found.push({ title, author: author.split(/,(?! (?:jr|sr|ph))|;/i)[0].replace(/\s+/g, " ").trim(), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, date: status === "reading" ? thisYear * 10000 + 9999 : date });
   }
   found.sort((a, b) => a.date - b.date);
   for (const { date, ...book } of found) { const year = String(Math.floor(date / 10000)); if (!years.has(year)) years.set(year, []); years.get(year).push(book); }

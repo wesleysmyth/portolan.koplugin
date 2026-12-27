@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portolan: your reading year as an old sea chart</title>
-<meta name="description" content="Turn the books you read this year into an old sea chart. Every book is an island. Works with Goodreads, StoryGraph and KOReader. Free, no account, and your list stays in your browser.">
+<meta name="description" content="Turn the books you read this year into an old sea chart, each book an island. Free, no account. Your list stays in your browser. Reads the exports of Goodreads, StoryGraph, Hardcover, BookWyrm, LibraryThing, Openreads and KOReader.">
 <link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/">
@@ -40,13 +40,17 @@
   </section>
 
   <section id="open" aria-label="Your books">
-    <button type="button" id="pick" class="main">Open a Goodreads, StoryGraph or KOReader file</button>
+    <button type="button" id="pick" class="main">Open your list of books</button>
     <input type="file" id="file" hidden>
-    <p id="said" role="status">Or change the list below. This is somebody who only reads classics.</p>
+    <p id="said" role="status">It can come from Goodreads, StoryGraph, Hardcover, BookWyrm, LibraryThing, Openreads or KOReader. Or change the list below, that is somebody who only reads classics.</p>
     <details>
       <summary>Where do I get that file?</summary>
       <p><b>Goodreads:</b> open <a href="https://www.goodreads.com/review/import" rel="noopener">Import and export</a> on a computer, choose <i>Export Library</i>, and download the file when it is ready.</p>
       <p><b>StoryGraph:</b> open <a href="https://app.thestorygraph.com/user-export" rel="noopener">Export your data</a> and generate the export. It has no page counts, so all islands get the same size until you type them in.</p>
+      <p><b>Hardcover:</b> open <a href="https://hardcover.app/account/exports" rel="noopener">Exports</a> in your account and take the CSV export.</p>
+      <p><b>BookWyrm:</b> open the settings and choose <i>Export Book List</i>.</p>
+      <p><b>LibraryThing:</b> open <a href="https://www.librarything.com/export.php" rel="noopener">Import/Export</a> and take the tab-delimited text.</p>
+      <p><b>Openreads:</b> open <i>Backup and restore</i> in the settings and choose <i>Export books as a CSV file</i>.</p>
       <p><b>KOReader:</b> copy <code>statistics.sqlite3</code> from the folder <code>koreader/settings</code> on your e-reader (on a Kobo <code>.adds/koreader/settings</code>, which is hidden). It knows your real reading days, so the way through a book gets its tents.</p>
       <p>Any other CSV file works too if it has a column with titles and one with the days of finishing, written like 2026-03-02. The file is read in your browser and is not sent anywhere.</p>
     </details>
