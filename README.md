@@ -1,6 +1,6 @@
 # The web page of Portolan
 
-https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads, StoryGraph, Hardcover, BookWyrm, LibraryThing or Openreads, the database of a Kobo, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
+https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads, StoryGraph, Libby, Hardcover, BookWyrm, LibraryThing or Openreads, the database of a Kobo, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
 
 Plain files, no build step and no packages:
 
@@ -10,6 +10,7 @@ Plain files, no build step and no packages:
 - `database.js`: reads tables of a SQLite file
 - `statistics.js`: reads KOReader's `statistics.sqlite3`
 - `kobo.js`: reads `KoboReader.sqlite`, the database of a Kobo without KOReader. It opens the tables `content` and `Event`, not the one with the login. Checked against two real databases from 2016 whose books had been deleted, and against what others wrote about newer ones. If your chart looks wrong, please [tell me](https://github.com/wesleysmyth/portolan.koplugin/issues), but don't attach the file: your login is in it
+- `libby.js`: reads the timeline of the library app Libby. A loan counts as a book on the day it was returned or ran out. Written after one real export and what others wrote about theirs, because Libby doesn't describe the file
 - `picture.js`: puts drawing and letters together
 - `page.js`: everything you can press
 - the `.txt` file with the long name: tells search engines that announcements of this page come from its owner ([IndexNow](https://www.indexnow.org/documentation)). It is no secret
@@ -19,7 +20,7 @@ The content security policy in `index.html` lets the page talk to Hardcover's AP
 Run it with `python3 -m http.server` in this folder. Tests:
 
 ```
-node --test test/hardcover.mjs test/kobo.mjs test/lists.mjs test/statistics.mjs
+node --test test/hardcover.mjs test/kobo.mjs test/libby.mjs test/lists.mjs test/statistics.mjs
 ```
 
 A book must have the same island here and on an e-reader. `test/dump.lua` draws charts with the plugin's code, `test/same.mjs` draws them again with `core.js` and compares them point for point. In a checkout of `main`:

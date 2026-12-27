@@ -1,6 +1,7 @@
 import { isDatabase } from "./database.js";
 import { arrive, leave } from "./hardcover.js";
 import { booksFromKobo, isKobo } from "./kobo.js";
+import { booksFromLibby } from "./libby.js";
 import { booksFrom, clean, frontYear, pack, textOf, unpack } from "./lists.js";
 import { fontsFor, paint, PAPERS } from "./picture.js";
 import { booksFromStatistics } from "./statistics.js";
@@ -92,7 +93,11 @@ async function openFile(file) {
     await new Promise((go) => setTimeout(go, 30)); // a large library takes some seconds
     if (isDatabase(bytes) && isKobo(bytes)) take(booksFromKobo(bytes), "on this Kobo", " Each tent is a day or a week of reading. A Kobo counts words, not pages, so the pages are an estimate.", "No book on this Kobo was read yet.");
     else if (isDatabase(bytes)) take(booksFromStatistics(bytes), "in these statistics", " Each tent is a day or a week of reading. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list.", "No book in these statistics was open for ten minutes yet.");
-    else take(booksFrom(textOf(bytes), new Date().getFullYear()), "in this file");
+    else {
+      const text = textOf(bytes), loans = booksFromLibby(text, Date.now());
+      if (loans) take(loans, "in this timeline", " Libby knows what you borrowed, not what you finished, so take out what you didn’t read. It has no page counts, so all islands get the same size until you type them in.", "There is no loan in this Libby timeline. If you had filtered it, export it again without the filter.");
+      else take(booksFrom(text, new Date().getFullYear()), "in this file");
+    }
   } catch (e) { say(e.message, true); }
 }
 async function fromHardcover() {
