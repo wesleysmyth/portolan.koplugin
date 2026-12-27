@@ -25,11 +25,17 @@ local _ = require("gettext")
 
 local Screen = Device.screen
 
-local ADDRESSED = "portolan_address" -- in KOReader's settings; missing means yes
+local ADDRESSED = "portolan_address"    -- in KOReader's settings; missing means yes
+local BY_AUTHOR = "portolan_by_author" -- missing means no
 
 local Portolan = WidgetContainer:extend{ name = "portolan", is_doc_only = false }
 
 local function no_pause() end
+
+local function by_author() return G_reader_settings:isTrue(BY_AUTHOR) end
+
+-- Changes whenever the sleep screen would look different.
+local function mark() return Source.mark() .. (by_author() and " by author" or "") end
 
 function Portolan:onDispatcherRegisterActions()
     Dispatcher:registerAction("portolan_show", { category = "none", event = "ShowPortolan", title = _("Portolan: chart of the books read"), general = true })
@@ -45,6 +51,15 @@ function Portolan:addToMainMenu(menu_items)
     local items = {
         { text = _("Show the chart"), callback = function() self:onShowPortolan() end },
         { text = _("Show a sample chart"), callback = function() self:show_sample() end },
+        {
+            text = _("Keep an author's books together"),
+            help_text = _("Normally the islands lie in the order in which you read the books. With this switched on, books by the same author are neighbours, and among them the books of a series. The book you read last still comes last."),
+            checked_func = by_author,
+            callback = function()
+                G_reader_settings:flipNilOrFalse(BY_AUTHOR)
+                self:freshen()
+            end,
+        },
         {
             text = _("Web address on saved pictures"),
             help_text = _("One small line in the lower frame tells whoever sees the picture where it comes from. It is only on pictures you save, never on the chart in KOReader or on the sleep screen."),
@@ -64,7 +79,10 @@ function Portolan:addToMainMenu(menu_items)
     menu_items.portolan = { text = _("Portolan: chart of the books read"), sorting_hint = "tools", sub_item_table = items }
 end
 
-function Portolan:sheets(w, h, pause) return Logbook.sheets(Logbook.books(Source.read(self.ui, pause)), Chart.most_books(w, h)) end
+function Portolan:sheets(w, h, pause)
+    local together = by_author() -- before the first pause, or the sleep screen's mark would name another order than its picture has
+    return Logbook.sheets(Logbook.books(Source.read(self.ui, pause)), Chart.most_books(w, h), together)
+end
 
 -- Shows a message while something is being worked out.
 local function meanwhile(text, work)
@@ -110,7 +128,7 @@ end
 
 function Portolan:show_sample()
     local view = meanwhile(_("Drawing the chart…"), function()
-        local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")))), Chart.most_books(Screen:getWidth(), Screen:getHeight()))
+        local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")))), Chart.most_books(Screen:getWidth(), Screen:getHeight()), by_author())
         return self:viewer(sheets, 1, true)
     end)
     if view then UIManager:show(view) end
@@ -147,13 +165,13 @@ end
 local function paper() local w, h = Screen:getWidth(), Screen:getHeight(); return math.min(w, h), math.max(w, h) end
 
 function Portolan:draw_sleep_screen(pause)
-    local mark = Source.mark()
+    local drawn = mark()
     local w, h = paper()
     local sheets = self:sheets(w, h, pause)
     if #sheets == 0 then return false end
     local map = Painter.paint(sheets[Logbook.front(sheets)], w, h, pause)
     pause(true) -- KOReader saves a picture in one go
-    if not Sleep.save(map.picture, mark) then error(_("The picture could not be saved. Is there room on the device?"), 0) end
+    if not Sleep.save(map.picture, drawn) then error(_("The picture could not be saved. Is there room on the device?"), 0) end
     return true
 end
 
@@ -168,11 +186,11 @@ function Portolan:set_sleep_screen(on)
     end
 end
 
--- Redraws the sleep screen in the background if something was read since. Once a day anyway: a book may have been marked as finished.
+-- Redraws the sleep screen in the background if something was read or switched since. Once a day anyway: a book may have been marked as finished.
 function Portolan:freshen()
     if not Sleep.is_on() then return Sleep.switch_off() end -- somebody picked another one in KOReader
     Quietly.run("sleep screen", function(pause)
-        if not Sleep.drawn_today() or Sleep.is_old(Source.mark()) then self:draw_sleep_screen(pause) end
+        if not Sleep.drawn_today() or Sleep.is_old(mark()) then self:draw_sleep_screen(pause) end
     end)
 end
 

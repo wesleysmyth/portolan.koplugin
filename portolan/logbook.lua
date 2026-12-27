@@ -11,7 +11,13 @@ local A_START = 3       -- books a new year needs before its sheet comes to the 
 -- One space between words, none around a line.
 local function tidy(text) return ((text or ""):gsub("[ \t]+", " "):gsub(" ?\n ?", "\n"):gsub("^%s+", ""):gsub("%s+$", "")) end
 
--- books:  rows { id, title, authors, pages, read_pages, md5 }
+-- KOReader writes "Name #3", "Name", or N/A for "no series".
+local function series_name(text)
+    local name = tidy(((text or "N/A"):gsub(" #[%d.]+$", "")))
+    return name ~= "N/A" and name ~= "" and name or nil
+end
+
+-- books:  rows { id, title, authors, pages, read_pages, md5, series }
 -- days:   rows { id, day = "2026-12-31", seconds, last = time of the last page }
 -- states: by md5, { status = "complete" | "reading" | "abandoned", percent = 0..1, file }, for files that still exist
 function Logbook.books(books, days, states)
@@ -50,6 +56,8 @@ function Logbook.books(books, days, states)
             if not state then for _, e in pairs(book.entries) do state = state or states[e.row.md5] end end
             state = state or {}
             book.pages = max(1, newest.row.pages or 1)
+            book.series = series_name(newest.row.series)
+            for _, e in pairs(book.entries) do book.series = book.series or series_name(e.row.series) end
             book.file = state.file
             book.read = min(1, max(0, state.percent or book.share))
             if state.status == "complete" or book.read >= (state.percent and AT_THE_END or MOST_PAGES) and state.status ~= "abandoned" then
@@ -70,7 +78,28 @@ function Logbook.books(books, days, states)
     return kept
 end
 
-local function sheet(year, books, part, parts)
+-- For each book the place of the newest one of its kind.
+local function newest_of(books, kind)
+    local last = {}
+    for i, b in ipairs(books) do last[kind(b)] = i end
+    return function(b) return last[kind(b)] end
+end
+
+-- The same books with each author's together, and among those the ones of a series. Every group lies where its newest book was, so the book read last stays the last.
+local function by_author(books)
+    local author = newest_of(books, function(b) return b.author ~= "" and b.author or b end)
+    local series = newest_of(books, function(b) return b.series and b.author .. "\n" .. b.series or b end) -- publishers have series, too, with many authors
+    local own = newest_of(books, function(b) return b end)
+    local order = { unpack(books) }
+    table.sort(order, function(a, b)
+        if author(a) ~= author(b) then return author(a) < author(b) end
+        if series(a) ~= series(b) then return series(a) < series(b) end
+        return own(a) < own(b)
+    end)
+    return order
+end
+
+local function sheet(year, books, part, parts, authors_together)
     local pages, on, days = 0, {}, 0
     for _, b in ipairs(books) do
         pages = pages + floor(b.pages * b.read + 0.5)
@@ -78,11 +107,12 @@ local function sheet(year, books, part, parts)
             if day:sub(1, 4) == year and not on[day] then on[day] = true; days = days + 1 end
         end
     end
-    return { year = year, books = books, part = part, parts = parts, pages = pages, days = days }
+    return { year = year, books = books, part = part, parts = parts, pages = pages, days = days, authors_together = authors_together }
 end
 
 -- One sheet for each year, or several of the same size where a year has more books than fit on one.
-function Logbook.sheets(books, most)
+-- On a sheet the books lie in the order of reading, or by author if one wants that.
+function Logbook.sheets(books, most, authors_together)
     local years, by_year = {}, {}
     for _, b in ipairs(books) do
         local year = b.last_day:sub(1, 4)
@@ -96,7 +126,8 @@ function Logbook.sheets(books, most)
         for part = 1, parts do
             local some = {}
             for i = floor(#all * (part - 1) / parts) + 1, floor(#all * part / parts) do some[#some + 1] = all[i] end
-            sheets[#sheets + 1] = sheet(year, some, part, parts)
+            if authors_together then some = by_author(some) end
+            sheets[#sheets + 1] = sheet(year, some, part, parts, authors_together)
         end
     end
     return sheets

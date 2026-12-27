@@ -28,6 +28,8 @@ A portolan is a sea chart of the Middle Ages, drawn by hand from what sailors ha
 
 There is one chart for each year, and a second sheet when a year has many books. Swipe to change the sheet, tap an island to see its book, tap the sea to save the picture and for everything else. A new year comes to the front with its third book.
 
+The islands lie in the order in which you read the books. If you'd rather see them by author, switch on **Keep an author's books together** in the menu: then books by the same author are neighbours, and among them the books of a series. The book you read last still comes last.
+
 ## Install
 
 **From inside KOReader:** open [App Store](https://github.com/omer-faruq/appstore.koplugin) or [Storefront](https://github.com/ultimatejimmy/storefront.koplugin), look for *portolan*, install it and restart KOReader.

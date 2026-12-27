@@ -92,6 +92,11 @@ local function menu_items()
     end end
 end
 
+local function menu_item(text)
+    for _, item in ipairs(menu_items()) do if item.text == text then return item end end
+end
+local TOGETHER = "Keep an author's books together"
+
 local function menu_texts()
     local menu = ui().menu
     menu:onShowMenu()
@@ -132,7 +137,7 @@ function stories.chart()
     write("-- nothing read yet")
     check(ui().portolan ~= nil, "the plugin is loaded")
     local texts = menu_texts()
-    check(texts == "Show the chart, Show a sample chart, Web address on saved pictures, How to read the chart", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
+    check(texts == "Show the chart, Show a sample chart, Keep an author's books together, Web address on saved pictures, How to read the chart", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
     show()
     local box = top()
     check(box.text and box.text:find("no book to draw yet"), "without books it explains itself")
@@ -205,14 +210,48 @@ function stories.chart()
     check(changes > 20, "where the address stands", changes .. " changes between ink and paper in one row")
     check(differing(view.map.picture, shown) == 0, "the chart on the display stays as it was")
 
-    local switch
-    for _, item in ipairs(menu_items()) do if item.text == "Web address on saved pictures" then switch = item end end
+    local switch = menu_item("Web address on saved pictures")
     check(switch and switch.checked_func(), "the address is on at first")
     if switch then switch.callback() end
     check(switch and not switch.checked_func(), "and can be switched off")
     click(view.map.margin + 8, view.map.margin + 8)
     saved = save("saved-without-address")
     check(saved and differing(saved, shown) == 0, "then the saved picture is the chart, point for point")
+
+    write("-- an author's books together")
+    database(function(conn) conn:exec("UPDATE book SET series = 'Sherlock Holmes #1' WHERE title = 'A Study in Scarlet'") end)
+    if top().map then UIManager:close(top()) end
+    local function last_year() -- the authors on last year's sheet from the first island to the last, and one book's series
+        show()
+        local open, authors, series = top(), {}, nil
+        if not open.sheets then return "no chart" end
+        open:turn(-1)
+        for i, isle in ipairs(open.map.isles) do
+            authors[i] = isle.book.author:match("%S+$")
+            if isle.book.title == "A Study in Scarlet" then series = isle.book.series end
+        end
+        wait(0.5)
+        picture(G_reader_settings:isTrue("portolan_by_author") and "by-author" or "by-time")
+        UIManager:close(open)
+        return table.concat(authors, " "), series
+    end
+    local by_time = "Stoker Wells Austen Stevenson Joyce Shelley Wells Brontë Doyle Conrad Dickens Doyle Stevenson Melville"
+    local together = menu_item(TOGETHER)
+    check(together and not together.checked_func(), "that is off at first")
+    local authors, series = last_year()
+    check(authors == by_time, "the islands lie in the order of reading", authors)
+    check(series == "Sherlock Holmes", "the series is known from KOReader's statistics", tostring(series))
+    if together then together.callback() end
+    check(together and together.checked_func(), "it can be switched on")
+    authors = last_year()
+    check(authors == "Stoker Austen Joyce Shelley Wells Wells Brontë Conrad Dickens Doyle Doyle Stevenson Stevenson Melville", "then an author's islands are neighbours", authors)
+    ui().portolan:show_sample(); wait(0.4)
+    local sample = top().map and top().map.isles or {}
+    check(#sample == 15 and sample[14].book.author == sample[13].book.author, "on the sample, too")
+    UIManager:close(top())
+    if together then together.callback() end
+    authors = last_year()
+    check(authors == by_time, "and switched off again, all is as before", authors)
 end
 
 function stories.sleep()
@@ -283,6 +322,24 @@ function stories.sleep()
     check(read(Sleep.file) ~= first, "the next day, after more reading, it is drawn again")
     check(longest < 400, "the reader never waits long for it", ("longest wait %d ms"):format(longest))
     check(Sleep.is_on(), "and stays on")
+
+    write("-- an author's books together")
+    local by_time, together = read(Sleep.file), menu_item(TOGETHER)
+    if together then together.callback() end
+    wait_until(function() return read(Sleep.file) ~= by_time end, 15)
+    check(read(Sleep.file) ~= by_time, "the sleep screen follows the switch without waiting for the next book")
+    if together then together.callback() end
+    wait_until(function() return read(Sleep.file) == by_time end, 15)
+    check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "and back, to the same picture as before")
+    if together then together.callback() end
+    wait(0.3)
+    check(read(Sleep.file) == by_time and Sleep.is_old(require("portolan/source").mark() .. " by author"), "while the first picture is still being drawn")
+    if together then together.callback() end
+    wait(3); wait_until(function() return read(Sleep.file) == by_time end, 8)
+    check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "a second change of mind isn't lost")
+    ui().portolan:draw_sleep_screen(function() G_reader_settings:makeTrue("portolan_by_author") end) -- switched as soon as the drawing has begun
+    G_reader_settings:delSetting("portolan_by_author")
+    check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "a picture is kept under the order in which it was drawn")
 
     write("-- after closing a book")
     local before = read(Sleep.file)

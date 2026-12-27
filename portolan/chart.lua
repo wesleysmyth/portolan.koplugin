@@ -152,6 +152,13 @@ local function plan_book(book, weight, look, measure)
     return item
 end
 
+-- The compass comes a little after the middle of the voyage. Where an author's books lie together it waits until they are past.
+local function compass_place(sheet)
+    local books, at = sheet.books, #sheet.books - floor(#sheet.books * 0.4) + 1
+    while sheet.authors_together and books[at] and books[at].author ~= "" and books[at].author == books[at - 1].author do at = at + 1 end
+    return at
+end
+
 -- Places all books and the compass. If the names leave no room, they get less and less of it.
 local function plan_sheet(sheet, w, h, margin, u, measure, pause)
     local n = #sheet.books
@@ -172,7 +179,7 @@ local function plan_sheet(sheet, w, h, margin, u, measure, pause)
             pause()
         end
         local r = (n <= 4 and 70 or n <= 8 and 60 or n <= 24 and 50 or 40) * u * (0.6 + 0.4 * tight)
-        table.insert(items, n - floor(n * 0.4) + 1, { compass = r, box = function() return r * 2 + 16 * u, r * 2.2 + 16 * u end })
+        table.insert(items, compass_place(sheet), { compass = r, box = function() return r * 2 + 16 * u, r * 2.2 + 16 * u end })
         local scale, places = Layout.pack(items, area, { { area[1], area[2], plate[3] + 8 * u, plate[4] + 8 * u } }, pause)
         if scale then return items, scale, places, plate, lines, look end
     end
@@ -510,7 +517,7 @@ function Chart.draw(job)
     Stamps.compass(ink, compass.x, compass.y, compass.r, u)
     Stamps.plate(ink, plate[1], plate[2], plate[3], plate[4], u)
     return {
-        ink = ink, texts = texts, isles = isles, ship = ship, creatures = creatures, margin = margin,
+        ink = ink, texts = texts, isles = isles, ship = ship, compass = compass, creatures = creatures, margin = margin,
         land = function(x, y) return map.owner_at(x, y) ~= 0 end,
         book_at = function(x, y)
             for _, isle in ipairs(isles) do

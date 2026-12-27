@@ -7,7 +7,7 @@ local function library()
     function lib.add(title, author, more)
         more = more or {}
         local id = #lib.books + 1
-        lib.books[id] = { id = id, title = title, authors = author, pages = more.pages or 300, read_pages = more.read_pages or 300, md5 = more.md5 or "md5-" .. id }
+        lib.books[id] = { id = id, title = title, authors = author, pages = more.pages or 300, read_pages = more.read_pages or 300, md5 = more.md5 or "md5-" .. id, series = more.series }
         for _, day in ipairs(more.days or { "2026-03-01" }) do
             lib.days[#lib.days + 1] = { id = id, day = day, seconds = more.seconds or 3600, last = tonumber((day:gsub("-", ""))) * 100 + id }
         end
@@ -179,4 +179,68 @@ T.test("a clock that once stood before 1970 doesn't cost anybody the chart", fun
     lib.days[1] = { id = 1, day = "1969-12-31", seconds = 3600, last = -5000 }
     lib.add("Kim", "Rudyard Kipling")
     T.equal(#Logbook.sheets(lib.read(), 32), 2)
+end)
+
+-- The titles on the only sheet of a year, one book read each day.
+local function in_order(rows, by_author)
+    local lib = library()
+    for i, r in ipairs(rows) do lib.add(r[1], r[2], { series = r[3], days = { ("2026-01-%02d"):format(i) } }) end
+    local names = {}
+    for i, b in ipairs(Logbook.sheets(lib.read(), 40, by_author)[1].books) do names[i] = b.title end
+    return table.concat(names, ", ")
+end
+
+T.test("an author's books lie together if one wants that, and only then", function()
+    local rows = { { "Dune", "Herbert" }, { "Emma", "Austen" }, { "Kim", "Kipling" }, { "Persuasion", "Austen" }, { "Ulysses", "Joyce" } }
+    T.equal(in_order(rows, false), "Dune, Emma, Kim, Persuasion, Ulysses", "in the order of reading")
+    T.equal(in_order(rows, true), "Dune, Kim, Emma, Persuasion, Ulysses", "by author")
+end)
+
+T.test("the voyage still ends at the book read last, with its author's other books before it", function()
+    T.equal(in_order({ { "Emma", "Austen" }, { "Dune", "Herbert" }, { "Kim", "Kipling" }, { "Persuasion", "Austen" } }, true), "Dune, Kim, Emma, Persuasion")
+end)
+
+T.test("among an author's books those of one series lie side by side", function()
+    T.equal(in_order({ { "The Final Empire", "Sanderson", "Mistborn #1" }, { "The Way of Kings", "Sanderson", "Stormlight #1" }, { "Elantris", "Sanderson", "N/A" },
+        { "The Well of Ascension", "Sanderson", "Mistborn #2.5" }, { "Warbreaker", "Sanderson", "N/A" } }, true),
+        "The Way of Kings, Elantris, The Final Empire, The Well of Ascension, Warbreaker")
+end)
+
+T.test("a book keeps its series when its newer file names none", function()
+    local lib = library()
+    lib.add("The Final Empire", "Sanderson", { md5 = "old", series = "Mistborn #1", days = { "2026-01-01" } })
+    lib.add("The Final Empire", "Sanderson", { md5 = "new", series = "N/A", days = { "2026-01-02" } })
+    T.equal(lib.read()[1].series, "Mistborn")
+end)
+
+T.test("a publisher's series doesn't tear authors apart", function()
+    T.equal(in_order({ { "Emma", "Austen", "Penguin Classics #1" }, { "Kim", "Kipling", "Penguin Classics #2" }, { "Persuasion", "Austen", "N/A" }, { "Dracula", "Stoker", "Penguin Classics #3" } }, true),
+        "Kim, Emma, Persuasion, Dracula")
+end)
+
+T.test("books that name no author have nothing in common", function()
+    T.equal(in_order({ { "scan_1", "N/A" }, { "Emma", "Austen" }, { "scan_2", "N/A" }, { "Kim", "Kipling" } }, true), "scan_1, Emma, scan_2, Kim")
+end)
+
+T.test("lying by author changes places only: every sheet keeps its books, pages and days", function()
+    local lib = library()
+    for i = 1, 90 do lib.add("Book " .. i, "Author " .. i % 7, { days = { ("2026-%02d-%02d"):format(1 + math.floor(i / 28), 1 + i % 28) }, read_pages = 100 + i }) end
+    local function read(by_author)
+        local text = {}
+        for i, s in ipairs(Logbook.sheets(lib.read(), 40, by_author)) do
+            local names = {}
+            for k, b in ipairs(s.books) do names[k] = b.title end
+            table.sort(names)
+            text[i] = ("%s %d/%d %d %d: %s"):format(s.year, s.part, s.parts, s.pages, s.days, table.concat(names, ", "))
+        end
+        return table.concat(text, "\n")
+    end
+    T.equal(read(true), read(false))
+end)
+
+T.test("the sheet says how its books lie, because the compass has to make way for an author's", function()
+    local lib = library()
+    lib.add("Emma", "Austen")
+    T.equal(Logbook.sheets(lib.read(), 40, true)[1].authors_together, true)
+    T.ok(not Logbook.sheets(lib.read(), 40)[1].authors_together, "in the order of reading")
 end)

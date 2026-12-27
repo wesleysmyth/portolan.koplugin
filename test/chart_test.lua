@@ -184,6 +184,39 @@ T.test("the work comes in small pieces, so the reader can still turn a page", fu
     T.ok(worst < 0.08, ("longest piece %.3f s"):format(worst))
 end)
 
+-- Whether the compass lies on the way from one island to another.
+local function compass_between(map, a, b)
+    local dx, dy, cx, cy = b.x - a.x, b.y - a.y, map.compass.x - a.x, map.compass.y - a.y
+    local t = math.max(0, math.min(1, (cx * dx + cy * dy) / (dx * dx + dy * dy)))
+    return math.sqrt((cx - t * dx) ^ 2 + (cy - t * dy) ^ 2) < map.compass.r
+end
+
+T.test("where an author's books lie together, the compass doesn't part them", function()
+    local parted = { [true] = 0, [false] = 0 }
+    for _, together in ipairs{ false, true } do
+        for _, n in ipairs{ 5, 8, 15, 22 } do for run = 2, 4 do -- so many books by each author, one after the other
+            local s = sheet(n, run)
+            for i, b in ipairs(s.books) do b.author = "Author " .. math.floor((i - 1) / run) end
+            s.authors_together = together
+            local map = draw(s, 1264, 1680)
+            for i = 2, n do
+                local a, b = map.isles[i - 1], map.isles[i]
+                if a.book.author == b.book.author and compass_between(map, a, b) then parted[together] = parted[together] + 1 end
+            end
+        end end
+    end
+    T.ok(parted[false] >= 3, "it does so otherwise, or this test sees nothing: " .. parted[false])
+    T.equal(parted[true], 0, "authors parted")
+end)
+
+T.test("books that name no author don't push the compass away", function()
+    local s = sheet(15)
+    for _, b in ipairs(s.books) do b.author = "" end
+    local before = draw(s, 758, 1024)
+    s.authors_together = true
+    T.ok(ffi.string(before.ink.px, 758 * 1024) == ffi.string(draw(s, 758, 1024).ink.px, 758 * 1024), "the two differ")
+end)
+
 T.test("small screens get fewer books on a sheet, because letters can't shrink with them", function()
     T.equal(Chart.most_books(1264, 1680), 32)
     T.equal(Chart.most_books(758, 1024), 32)

@@ -63,8 +63,8 @@ function Source.read(ui, pause)
     if ui.statistics and ui.document then ui.statistics:insertDB() end -- what was read since the book was opened
     local books, days = {}, {}
     with_database(function(conn)
-        each(conn, "SELECT id, title, authors, pages, total_read_pages, md5 FROM book", function(id, title, authors, pages, read_pages, md5)
-            books[#books + 1] = { id = id, title = title, authors = authors, pages = pages, read_pages = read_pages, md5 = md5 or "" }
+        each(conn, "SELECT id, title, authors, pages, total_read_pages, md5, series FROM book", function(id, title, authors, pages, read_pages, md5, series)
+            books[#books + 1] = { id = id, title = title, authors = authors, pages = pages, read_pages = read_pages, md5 = md5 or "", series = series }
         end)
         pause()
         each(conn, [[SELECT id_book, strftime('%Y-%m-%d', start_time, 'unixepoch', 'localtime') AS day, SUM(duration), MAX(start_time)
