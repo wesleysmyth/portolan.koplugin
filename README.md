@@ -8,6 +8,8 @@ Every book is an island. The more pages, the more land. You sail in, cross it da
 
 A portolan is a sea chart of the Middle Ages, drawn by hand from what sailors had seen themselves.
 
+**No KOReader? [Draw your chart in the browser](https://wesleysmyth.github.io/portolan.koplugin/)** from a Goodreads or StoryGraph export, or type your books. A book gets the same island there and here.
+
 ## How to read it
 
 | On the chart | In your reading |
