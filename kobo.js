@@ -3,7 +3,7 @@
 // and https://github.com/karlicoss/kobuddy. Only the tables content and Event are opened. The login of the owner is in another one.
 import { tablesOf, Told } from "./database.js";
 import { firstOf } from "./lists.js";
-import { dayOf, tidy } from "./statistics.js";
+import { dayOf, secondsOf, tidy } from "./statistics.js";
 
 const FINISHED = 5, FINISHED_TOO = 80, PAGES_TURNED = [3, 46], SESSIONS = [1020, 1021]; // kinds of events
 const FIRST_KOBO = Date.UTC(2010) / 1000; // a clock that lost its time writes older ones
@@ -12,7 +12,7 @@ const WORDS_A_PAGE = 300, WORDS_A_SECOND = 2.6; // the second is for somebody wh
 const COLUMNS = ["ContentID", "ContentType", "MimeType", "BookID", "Title", "Attribution", "DateLastRead", "ReadStatus", "___PercentRead", "WordCount", "TimeSpentReading", "LastTimeFinishedReading", "StorePages", "StoreWordCount", "Duration"];
 
 const real = (seconds) => (seconds >= FIRST_KOBO ? seconds : 0);
-const timeOf = (text) => real(Date.parse((text || "").replace(" ", "T").replace(/(Z|[+-]\d\d:?\d\d)?$/, (zone) => zone || "Z")) / 1000); // UTC, though it seldom says so
+const timeOf = (text) => real(secondsOf(text));
 
 // The numbers under a name in a map that Qt has written: a count, then for each entry a name in UTF-16, the type of the value, a mark for "nothing", the value.
 function numbersIn(bytes, name) {

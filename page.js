@@ -1,14 +1,17 @@
 import { isDatabase } from "./database.js";
 import { arrive, leave } from "./hardcover.js";
+import { booksFromKindle, booksFromSessions } from "./kindle.js";
 import { booksFromKobo, isKobo } from "./kobo.js";
 import { booksFromLibby } from "./libby.js";
 import { booksFrom, clean, frontYear, pack, textOf, unpack } from "./lists.js";
 import { fontsFor, paint, PAPERS } from "./picture.js";
 import { booksFromStatistics } from "./statistics.js";
+import { isZip } from "./zip.js";
 
 const $ = (id) => document.getElementById(id);
 const KEPT = "portolan";
 const HARDCOVER = "", HERE = location.origin + location.pathname.replace(/index\.html$/, ""); // the public name of this page at Hardcover. Without one there is no button
+const FROM_KINDLE = " Each tent is a day or a week of reading. Amazon gives no page counts, so the land comes from your hours, 50 pages for each.", NOTHING_ON_KINDLE = "No book in this Kindle history was open for ten minutes yet.";
 const CLASSICS = { year: "2026", books: [["Dracula", "Bram Stoker", 418], ["The Time Machine", "H. G. Wells", 118], ["Pride and Prejudice", "Jane Austen", 432], ["Treasure Island", "Robert Louis Stevenson", 311],
   ["Ulysses", "James Joyce", 783, "abandoned"], ["Frankenstein", "Mary Shelley", 280], ["The War of the Worlds", "H. G. Wells", 192], ["Jane Eyre", "Charlotte Brontë", 532], ["The Hound of the Baskervilles", "Arthur Conan Doyle", 256],
   ["Emma", "Jane Austen", 474], ["Heart of Darkness", "Joseph Conrad", 112], ["Great Expectations", "Charles Dickens", 544], ["A Study in Scarlet", "Arthur Conan Doyle", 145], ["Kidnapped", "Robert Louis Stevenson", 276],
@@ -93,9 +96,11 @@ async function openFile(file) {
     await new Promise((go) => setTimeout(go, 30)); // a large library takes some seconds
     if (isDatabase(bytes) && isKobo(bytes)) take(booksFromKobo(bytes), "on this Kobo", " Each tent is a day or a week of reading. A Kobo counts words, not pages, so the pages are an estimate.", "No book on this Kobo was read yet.");
     else if (isDatabase(bytes)) take(booksFromStatistics(bytes), "in these statistics", " Each tent is a day or a week of reading. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list.", "No book in these statistics was open for ten minutes yet.");
+    else if (isZip(bytes)) take(await booksFromKindle(bytes), "in this Kindle history", FROM_KINDLE, NOTHING_ON_KINDLE);
     else {
-      const text = textOf(bytes), loans = booksFromLibby(text, Date.now());
-      if (loans) take(loans, "in this timeline", " Libby knows what you borrowed, not what you finished, so take out what you didn’t read. It has no page counts, so all islands get the same size until you type them in.", "There is no loan in this Libby timeline. If you had filtered it, export it again without the filter.");
+      const text = textOf(bytes), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text);
+      if (sessions) take(sessions, "in this table", FROM_KINDLE + " This table alone doesn’t say who wrote a book and whether you finished it, so all count as finished. The whole Kindle.zip knows both.", NOTHING_ON_KINDLE);
+      else if (loans) take(loans, "in this timeline", " Libby knows what you borrowed, not what you finished, so take out what you didn’t read. It has no page counts, so all islands get the same size until you type them in.", "There is no loan in this Libby timeline. If you had filtered it, export it again without the filter.");
       else take(booksFrom(text, new Date().getFullYear()), "in this file");
     }
   } catch (e) { say(e.message, true); }

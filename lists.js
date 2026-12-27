@@ -84,7 +84,7 @@ export function sheetOf(year, books, total = null) {
 }
 
 const STATUS = ["complete", "reading", "abandoned", "paused"], MOST = 99999; // links depend on this order
-async function through(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+export async function through(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
 export async function pack(year, books) {
   const { days, books: drawn } = sheetOf(year, books); // which days those were stays here
   const list = books.map((b, i) => [b.title, b.author, b.pages, STATUS.indexOf(b.status), ...(b.on ? [drawn[i].days, b.read] : b.read != null ? [null, b.read] : [])]);

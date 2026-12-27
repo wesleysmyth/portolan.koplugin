@@ -3,6 +3,7 @@ import { tablesOf, Told } from "./database.js";
 
 const WORTH_A_MAP = 600, MOST_PAGES = 0.9;
 export const tidy = (text) => (text || "").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/^[ \t-\r]+|[ \t-\r]+$/g, "");
+export const secondsOf = (text) => Date.parse((text || "").replace(" ", "T").replace(/(Z|[+-]\d\d:?\d\d)?$/, (zone) => zone || "Z")) / 1000; // UTC, though it seldom says so
 export function dayOf(seconds) { // 20261231, or 0 for a damaged time
   const d = new Date(seconds * 1000), year = d.getFullYear();
   return year > 0 && year < 10000 ? year * 10000 + d.getMonth() * 100 + 100 + d.getDate() : 0;
