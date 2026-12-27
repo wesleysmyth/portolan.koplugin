@@ -1,0 +1,90 @@
+// Reads the lists that book sites export, and packs a list into a link. Nothing in here talks to a server.
+
+export function parseCsv(text) {
+  text = text.replace(/^\uFEFF/, "");
+  const head = text.slice(0, text.search(/[\r\n]|$/)), count = (c) => head.split(c).length;
+  const comma = [",", ";", "\t"].sort((a, b) => count(b) - count(a))[0], rows = [];
+  let row = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c !== '"') field += c; else if (text[i + 1] === '"') { field += c; i++; } else quoted = false; }
+    else if (c === '"' && field === "") quoted = true;
+    else if (c === comma) { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(field); rows.push(row); row = []; field = ""; }
+    else field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows.filter((r) => r.some((f) => f.trim() !== ""));
+}
+
+const COLUMNS = { // the names that Goodreads, StoryGraph and others give them, best first
+  title: ["title", "book title", "book"], author: ["author", "authors", "primary author", "author name", "author(s)"],
+  pages: ["number of pages", "pages", "page count", "num pages", "pagecount"],
+  date: ["date read", "last date read", "date finished", "finished", "finished on", "finish date", "end date", "read date", "dates read"],
+  status: ["exclusive shelf", "read status", "status", "shelf", "reading status"], shelves: ["bookshelves", "tags"],
+};
+const GAVE_UP = /^(did.?not.?finish(ed)?|dnf|abandoned|gave.?up|given.?up|unfinished)$/i; // a whole shelf name: "unfinished-tales" is something else
+
+function dateOf(text) { // a number that sorts, or 0. Of several dates the last one counts
+  let best = 0;
+  for (const m of (text || "").matchAll(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})|(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/g))
+    best = Math.max(best, m[1] ? m[1] * 10000 + m[2] * 100 + +m[3] : m[6] * 10000 + (m[4] > 12 ? m[5] * 100 + +m[4] : m[4] * 100 + +m[5]));
+  return best || (/^\s*\d{4}\s*$/.test(text || "") ? +text * 10000 : 0);
+}
+
+// Returns { years: Map(year -> books in the order of reading), undated } or throws an Error made for reading.
+export function booksFrom(text, thisYear) {
+  const [head, ...rows] = parseCsv(text);
+  const names = (head || []).map((h) => h.trim().toLowerCase()), at = {};
+  for (const [key, known] of Object.entries(COLUMNS)) at[key] = names.indexOf(known.find((k) => names.includes(k)));
+  const dates = COLUMNS.date.map((k) => names.indexOf(k)).filter((i) => i >= 0);
+  if (at.title < 0) throw new Error("This file has no column called “Title”. Is it the CSV file from Goodreads or StoryGraph?");
+  if (at.date < 0 && at.status < 0) throw new Error("This file doesn’t say when the books were read, so they can’t be sorted into years.");
+  const years = new Map(), get = (row, key) => (at[key] < 0 ? "" : (row[at[key]] || "").trim());
+  let undated = 0;
+  const found = [];
+  for (const row of rows) {
+    const title = get(row, "title"), shelf = get(row, "status").toLowerCase(), date = dates.reduce((found, i) => found || dateOf(row[i]), 0);
+    if (!title) continue;
+    const status = [shelf, ...get(row, "shelves").split(",")].some((s) => GAVE_UP.test(s.trim())) ? "abandoned" : /current|reading now|^reading/.test(shelf) ? "reading" : /^(to|want|plan|up next|paused|wish)/.test(shelf) ? "" : "complete";
+    if (!status) continue;
+    if (status !== "reading" && !date) { undated++; continue; }
+    found.push({ title, author: get(row, "author").split(/,(?! (?:jr|sr|ph))|;/i)[0].replace(/\s+/g, " ").trim(), pages: Math.min(9999, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, date: status === "reading" ? thisYear * 10000 + 9999 : date });
+  }
+  found.sort((a, b) => a.date - b.date);
+  for (const { date, ...book } of found) { const year = String(Math.floor(date / 10000)); if (!years.has(year)) years.set(year, []); years.get(year).push(book); }
+  return { years, undated };
+}
+
+// The year to show first: the newest one that has more than a start.
+export function frontYear(years) {
+  const all = [...years.keys()].sort().reverse(), read = (y) => years.get(y).filter((b) => b.status !== "reading").length;
+  return all.find((y) => read(y) >= 3) || all.find((y) => read(y) > 0) || all[0];
+}
+
+// What the drawing wants. Books without a page count get the usual one of the list.
+export function sheetOf(year, books) {
+  const known = books.map((b) => b.pages).filter((p) => p > 0).sort((a, b) => a - b), usual = known[known.length >> 1] || 300;
+  const last = books.findLastIndex((b) => b.status === "reading");
+  const list = books.map((b, i) => ({ title: b.title, author: b.author, pages: b.pages || usual, status: b.status, read: b.status === "complete" ? 1 : b.status === "reading" ? 0.5 : 0.2, days: 0, current: i === last }));
+  const pages = known.length === books.length ? list.reduce((sum, b) => sum + Math.floor(b.pages * b.read + 0.5), 0) : null;
+  return { year, books: list, part: 1, parts: 1, pages, days: null };
+}
+
+const STATUS = ["complete", "reading", "abandoned"];
+async function through(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+export async function pack(year, books) {
+  const bytes = await through(new TextEncoder().encode(JSON.stringify([year, ...books.map((b) => [b.title, b.author, b.pages, STATUS.indexOf(b.status)])])), new CompressionStream("deflate-raw"));
+  let text = "";
+  for (const b of bytes) text += String.fromCharCode(b);
+  return btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+export async function unpack(text) { // from a link, so anything may be in it
+  const bytes = Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+  const [year, ...books] = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream("deflate-raw"))));
+  return clean(year, books.map(([title, author, pages, status]) => ({ title, author, pages, status: STATUS[status] })));
+}
+export function clean(year, books) { // lists from links and from an older version of this page
+  const words = (v, most) => String(v ?? "").slice(0, most);
+  return { year: words(year, 14), books: books.slice(-400).map((b) => ({ title: words(b.title, 300), author: words(b.author, 120), pages: Math.max(0, Math.min(9999, Math.floor(+b.pages) || 0)), status: STATUS.includes(b.status) ? b.status : "complete" })).filter((b) => b.title) };
+}

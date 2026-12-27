@@ -1,0 +1,21 @@
+// Is a chart drawn here the same as one drawn by the plugin? usage: node same.mjs FOLDER (written by dump.lua)
+import { readFileSync } from "node:fs";
+import { draw, fit, isleOf, markOf } from "../core.js";
+const folder = process.argv[2], { charts, islands, titles } = JSON.parse(readFileSync(folder + "/index.json", "utf8"));
+const measure = (text, px) => { let n = 0; for (const c of text) n += Buffer.byteLength(c) > 2 ? 1 : 0.5; return n * px; };
+let bad = 0;
+const check = (ok, what) => { if (!ok) bad++; console.log((ok ? "same  " : "OTHER ") + what); };
+for (const c of charts) {
+  if (!/^[\w-]+$/.test(c.name)) throw new Error("strange name");
+  const start = performance.now(), map = draw(c.sheet, c.w, c.h, measure), ms = performance.now() - start, want = readFileSync(`${folder}/${c.name}.grey`);
+  let points = 0, worst = 0;
+  for (let i = 0; i < want.length; i++) if (want[i] !== map.px[i]) { points++; worst = Math.max(worst, Math.abs(want[i] - map.px[i])); }
+  const texts = JSON.stringify(c.texts.map((t) => [t.text, t.x, t.y, t.px, t.style])) === JSON.stringify(map.texts.map((t) => [t.text, t.x, t.y, t.px, t.style]));
+  check(want.length === map.px.length && points === 0 && texts, `${c.name}: ${points} of ${want.length} points differ, by ${worst} at most; texts ${texts ? "same" : "DIFFER"}; ${ms.toFixed(0)} ms`);
+}
+const coast = islands.filter(([t, a, mark]) => markOf(isleOf(t, a), false) !== mark), way = islands.filter(([t, a, , mark]) => markOf(isleOf(t, a)) !== mark);
+check(coast.length === 0, `${islands.length - coast.length} of ${islands.length} coasts` + (coast.length ? ", first: " + JSON.stringify(coast[0]) : ""));
+check(way.length <= islands.length / 100, `${islands.length - way.length} of ${islands.length} ways across (a few may differ: sin and cos end in another digit)`);
+const wrong = titles.filter(([t, a, room, lines]) => JSON.stringify(fit(t, a, (x) => measure(x, 16), room)) !== JSON.stringify(lines));
+check(wrong.length === 0, `${titles.length - wrong.length} of ${titles.length} titles` + (wrong.length ? ", first: " + JSON.stringify([wrong[0], fit(wrong[0][0], wrong[0][1], (x) => measure(x, 16), wrong[0][2])]) : ""));
+process.exit(bad ? 1 : 0);

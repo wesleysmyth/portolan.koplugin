@@ -1,0 +1,72 @@
+-- Draws the test sheets with the plugin's own code and writes the bare points, for same.mjs.
+-- usage, from the plugin's folder: luajit dump.lua OUTFOLDER
+package.path = "./?.lua;" .. package.path
+local ffi = require("ffi")
+local Chart, Dice, Isle, Title = require("portolan/chart"), require("portolan/dice"), require("portolan/isle"), require("portolan/title")
+local Logbook, Sample = require("portolan/logbook"), require("portolan/sample")
+local out = arg[1]
+
+local function measure(text, px)
+    local n = 0
+    for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do n = n + (#c > 2 and 1 or 0.5) end
+    return n * px
+end
+
+local untidy = { "Dracula", "The Strange Case of Dr Jekyll and Mr Hyde (Annotated Edition) - Robert Louis Stevenson", "20000_Leagues_Under_the_Seas", "Война и мир",
+    "吾輩は猫である", "Alice's Adventures in Wonderland & Through the Looking-Glass: The Complete Illustrated Edition", "Emma", "scan_0047_final_v2" }
+local function sheet(n, seed)
+    local roll, books = Dice.new(seed), {}
+    for i = 1, n do
+        books[i] = { title = untidy[(i - 1) % #untidy + 1] .. (i > #untidy and " " .. i or ""), author = "Author " .. i % 9, pages = 90 + math.floor(roll() * 800),
+            read = 1, days = 1 + math.floor(roll() * 25), status = "complete", current = false }
+        if i % 9 == 4 then books[i].status, books[i].read = "abandoned", 0.2 end
+        if i % 11 == 6 then books[i].status, books[i].read = "reading", 0.6 end
+    end
+    books[n].status, books[n].read, books[n].current = "reading", 0.45, true
+    return { year = "2026", books = books, part = 1, parts = 1, pages = 5210, days = 121 }
+end
+
+local function quote(text) return '"' .. text:gsub('[\\"]', "\\%0"):gsub("\n", "\\n"):gsub("\t", "\\t") .. '"' end
+local function json(v)
+    if type(v) == "table" then
+        local parts = {}
+        if #v > 0 or next(v) == nil then for _, x in ipairs(v) do parts[#parts + 1] = json(x) end return "[" .. table.concat(parts, ",") .. "]" end
+        for k, x in pairs(v) do if k ~= "on" then parts[#parts + 1] = quote(k) .. ":" .. json(x) end end
+        return "{" .. table.concat(parts, ",") .. "}"
+    end
+    if type(v) == "number" then return ("%.17g"):format(v) end
+    return type(v) == "string" and quote(v) or tostring(v)
+end
+
+local index = {}
+local function keep(name, s, w, h)
+    local map = Chart.draw{ sheet = s, w = w, h = h, measure = measure }
+    local f = assert(io.open(out .. "/" .. name .. ".grey", "wb"))
+    f:write(ffi.string(map.ink.px, w * h)); f:close()
+    index[#index + 1] = { name = name, w = w, h = h, sheet = s, texts = map.texts }
+end
+for i, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 15, 758, 1024 }, { 15, 1264, 1680 }, { 32, 1264, 1680 }, { 15, 1680, 1264 }, { 22, 600, 800 }, { 9, 1080, 2160 } } do
+    keep(("b%d-%dx%d"):format(c[1], c[2], c[3]), sheet(c[1], i), c[2], c[3])
+end
+keep("sample", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32)[1], 1264, 1680)
+
+local bit = require("bit")
+local function coast(shape)
+    local text = { shape.land }
+    for _, p in ipairs(shape.coast) do text[#text + 1] = ("%.2f %.2f"):format(p[1], p[2]) end
+    return bit.tohex(Dice.hash(table.concat(text, " ")))
+end
+local islands, titles = {}, {}
+for i = 1, 1000 do
+    local title, author = untidy[(i - 1) % #untidy + 1] .. " " .. i, i % 5 == 0 and "" or "Author " .. i % 60
+    local isle = Isle.of(title, author)
+    islands[i] = { title, author, coast(isle), Isle.mark(isle) }
+end
+for _, t in ipairs{ "Dune (Dune, #1)", "A - B", "Frank Herbert - Dune", "Dune - Frank Herbert", "  [x] ", "a_b__c", "The Lord of the Rings: The Fellowship of the Ring", "{{}} (((", "One; Two; Three four five six",
+    "Harry Potter und der Orden des Phönix (Harry Potter, #5)", "Pneumonoultramicroscopicsilicovolcanoconiosis", "—dash— here", "", "Ends with colon:", "Les Misérables – Victor Hugo", untidy[2], untidy[5] .. untidy[5], untidy[6] } do
+    for _, room in ipairs{ 60, 128, 175 } do
+        titles[#titles + 1] = { t, "Frank Herbert", room, Title.fit(t, "Frank Herbert", function(x) return measure(x, 16) end, room) }
+    end
+end
+local f = assert(io.open(out .. "/index.json", "wb"))
+f:write(json{ charts = index, islands = islands, titles = titles }); f:close()

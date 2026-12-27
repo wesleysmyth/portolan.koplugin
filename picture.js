@@ -1,0 +1,38 @@
+// Puts a chart and its letters together as a picture.
+import { draw, mostBooks } from "./core.js";
+import { sheetOf } from "./lists.js";
+
+const ADDRESS = "wesleysmyth.github.io/portolan.koplugin";
+export const PAPERS = { // name, paper, ink, the year on the title plate
+  parchment: ["Parchment", [243, 231, 203], [44, 29, 18], "#9d2c1f"], white: ["White", [255, 255, 255], [0, 0, 0], "#000"], night: ["Night", [18, 32, 45], [236, 225, 196], "#e39a7f"],
+};
+const font = (px, style) => `italic ${style === "title" ? 700 : 400} ${px}px Chart, "Noto Serif CJK SC", Georgia, serif`;
+const widths = new Map(), ruler = document.createElement("canvas").getContext("2d");
+function measure(text, px, style) { // letters grow evenly, so one measurement does for all sizes
+  const key = style + text;
+  if (!widths.has(key)) { ruler.font = font(100, style); widths.set(key, ruler.measureText(text).width / 100); }
+  return widths.get(key) * px;
+}
+
+export async function fontsFor({ year, books }) { // each font comes in two files, and the second one only for the letters that need it
+  const all = books.map((b) => b.title + b.author).join("") + year + ADDRESS + "·…";
+  try { await Promise.all([document.fonts.load(font(20, "name"), all), document.fonts.load(font(20, "title"), all)]); } catch { /* then the chart gets another serif */ }
+}
+
+// Returns how many books, counted from the last, had room.
+export function paint(canvas, { year, books }, w, h, paper, credit) {
+  const strip = credit ? Math.round(Math.sqrt(w * h) * 0.0165) : 0, shown = books.slice(-mostBooks(w, h)), [, back, front, red] = PAPERS[paper];
+  const map = draw(sheetOf(year, shown), w, h - strip, measure);
+  const picture = new ImageData(w, h - strip), to = new Uint32Array(picture.data.buffer), tones = new Uint32Array(256), bytes = new Uint8Array(tones.buffer);
+  for (let v = 0; v < 256; v++) { for (let c = 0; c < 3; c++) bytes[v * 4 + c] = front[c] + (back[c] - front[c]) * v / 255; bytes[v * 4 + 3] = 255; }
+  for (let i = 0; i < to.length; i++) to[i] = tones[map.px[i]];
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = `rgb(${back})`; ctx.fillRect(0, 0, w, h);
+  ctx.putImageData(picture, 0, 0);
+  ctx.textAlign = "center";
+  for (const t of map.texts) { ctx.fillStyle = t.style === "title" ? red : `rgb(${front})`; ctx.font = font(t.px, t.style); ctx.fillText(t.text, t.x, t.y + t.px * 0.8); }
+  if (strip) { ctx.fillStyle = `rgb(${front})`; ctx.font = font(strip * 0.78, "name"); ctx.fillText(ADDRESS, w / 2, h - strip * 0.62); }
+  canvas.setAttribute("aria-label", `A sea chart of the books read in ${year}: ` + shown.map((b) => b.title).join(", "));
+  return shown.length;
+}

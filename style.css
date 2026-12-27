@@ -1,0 +1,62 @@
+@font-face { font-family: Chart; font-style: italic; font-weight: 400; src: url(fonts/Italic.woff2) format("woff2"); font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2013-2014, U+2018-201E, U+2020-2022, U+2026; }
+@font-face { font-family: Chart; font-style: italic; font-weight: 400; src: url(fonts/Italic-more.woff2) format("woff2"); font-display: swap; unicode-range: U+100-130, U+132-151, U+154-24F, U+259, U+300-52F, U+1E00-1EFF, U+2010-2012, U+2015, U+2032-2033, U+20AC, U+2116; }
+@font-face { font-family: Chart; font-style: italic; font-weight: 700; src: url(fonts/BoldItalic.woff2) format("woff2"); font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2013-2014, U+2018-201E, U+2020-2022, U+2026; }
+@font-face { font-family: Chart; font-style: italic; font-weight: 700; src: url(fonts/BoldItalic-more.woff2) format("woff2"); font-display: swap; unicode-range: U+100-130, U+132-151, U+154-24F, U+259, U+300-52F, U+1E00-1EFF, U+2010-2012, U+2015, U+2032-2033, U+20AC, U+2116; }
+
+:root { --table: #dcdfdc; --sheet: #eef0ed; --ink: #14191b; --soft: #4d575a; --line: #b3bab7; --edge: #717b78; --red: #9d2c1f; --on-red: #fff; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --table: #12181b; --sheet: #1b2327; --ink: #e4e8e6; --soft: #a3aeaf; --line: #3b474c; --edge: #738084; --red: #e0806f; --on-red: #1a0d0a; } }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--table); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: clamp(16px, 3vw, 40px); display: grid; gap: 24px clamp(24px, 4vw, 56px); grid-template: "head" "chart" "open" "keep" "list" "more" / minmax(0, 1fr); }
+header { grid-area: head; } #chart { grid-area: chart; margin: 0; position: relative; } #open, #guest { grid-area: open; } #keep { grid-area: keep; } #list { grid-area: list; } #more { grid-area: more; }
+@media (min-width: 900px) {
+  main { grid-template: "chart head" auto "chart open" auto "chart keep" auto "chart list" auto "chart more" 1fr / minmax(0, 1.15fr) minmax(0, 1fr); }
+  #chart { position: sticky; top: clamp(16px, 3vw, 40px); align-self: start; }
+  #paper { max-height: calc(100vh - 2 * clamp(16px, 3vw, 40px)); }
+}
+
+h1, h2 { font-family: Chart, Georgia, serif; font-style: italic; font-weight: 700; line-height: 1.12; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3rem); }
+h2 { font-size: 1.35rem; margin-top: 28px; }
+p { margin: 10px 0; max-width: 62ch; text-wrap: pretty; }
+header p { color: var(--soft); margin-bottom: 0; }
+a { color: var(--red); text-underline-offset: 3px; }
+
+#paper { display: block; max-width: 100%; width: auto; height: auto; margin: 0 auto; background: #f3e7cb; box-shadow: 0 1px 2px #0003, 0 14px 40px -12px #0006; transition: opacity .15s; }
+#wait { position: absolute; inset: auto 0 12px; margin: 0 auto; width: max-content; padding: 4px 12px; background: var(--ink); color: var(--table); border-radius: 4px; font-size: 14px; }
+
+button, input, select { font: inherit; color: inherit; background: var(--sheet); border: 1px solid var(--edge); border-radius: 5px; padding: 8px 12px; min-height: 42px; }
+button { cursor: pointer; } button:hover { border-color: var(--soft); }
+button.main { background: var(--red); border-color: var(--red); color: var(--on-red); font-weight: 600; } button.main:hover { filter: brightness(1.08); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+summary { cursor: pointer; color: var(--red); width: max-content; max-width: 100%; }
+#said, #done { color: var(--soft); min-height: 1.5em; } #said.bad { color: var(--red); font-weight: 600; }
+
+#head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 8px; }
+#head label { font-family: Chart, Georgia, serif; font-style: italic; font-size: 1.15rem; margin-right: auto; }
+#year { width: 6.5em; font-weight: 700; margin-left: 4px; }
+#clear { border: 0; background: none; color: var(--red); text-decoration: underline; text-underline-offset: 3px; padding-inline: 0; }
+#books { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+#books li { display: grid; grid-template: "title title title" "author pages gone" / minmax(0, 1fr) 5.2em 42px; border-bottom: 1px solid var(--line); padding: 5px 0; }
+#books input, #books select { border: 0; border-bottom: 1px dotted var(--edge); background: none; padding: 4px 6px; min-height: 34px; min-width: 0; width: 100%; border-radius: 3px; text-overflow: ellipsis; }
+#books input:hover, #books select:hover { background: var(--sheet); }
+.title { grid-area: title; font-family: Chart, Georgia, serif; font-style: italic; font-size: 1.1rem; }
+.sub { grid-area: author; display: flex; } .sub .author { flex: 1 1 0; color: var(--soft); } #books .sub select { flex: 0 0 auto; width: 7.6em; color: var(--soft); }
+.pages { grid-area: pages; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; } .pages::-webkit-inner-spin-button { appearance: none; }
+#books .gone { grid-area: gone; border: 0; background: none; padding: 0; min-height: 34px; color: var(--soft); font-size: 1.2rem; }
+#add { margin-top: 12px; }
+
+.choices { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; align-items: center; gap: 8px; } legend { float: left; padding: 0; margin-right: 8px; }
+#papers label { position: relative; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer; }
+#papers input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+#papers label:has(:checked) { box-shadow: 0 0 0 2px var(--table), 0 0 0 4px var(--red); } #papers label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 5px; }
+.tick { display: flex; align-items: center; gap: 8px; } .tick input { width: 20px; height: 20px; min-height: 0; accent-color: var(--red); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+dl { margin: 10px 0; } dl div { padding: 7px 0; border-top: 1px solid var(--line); } dt { font-weight: 600; } dd { margin: 0; color: var(--soft); }
+#guest { border-left: 4px solid var(--red); padding-left: 16px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
