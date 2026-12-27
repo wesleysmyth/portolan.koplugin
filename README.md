@@ -6,6 +6,7 @@ Plain files, no build step and no packages:
 
 - `core.js`: the drawing, a port of the plugin's Lua code
 - `lists.js`: reads exports, packs a list into a link
+- `hardcover.js`: reads a library from Hardcover's API after a sign-in there. The button stays hidden as long as `HARDCOVER` in `page.js` is empty
 - `statistics.js`: reads KOReader's `statistics.sqlite3`
 - `picture.js`: puts drawing and letters together
 - `page.js`: everything you can press
@@ -14,7 +15,7 @@ Plain files, no build step and no packages:
 Run it with `python3 -m http.server` in this folder. Tests:
 
 ```
-node --test test/lists.mjs test/statistics.mjs
+node --test test/hardcover.mjs test/lists.mjs test/statistics.mjs
 ```
 
 A book must have the same island here and on an e-reader. `test/dump.lua` draws charts with the plugin's code, `test/same.mjs` draws them again with `core.js` and compares them point for point. In a checkout of `main`:

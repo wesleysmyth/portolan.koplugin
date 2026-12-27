@@ -1,9 +1,11 @@
+import { arrive, leave } from "./hardcover.js";
 import { booksFrom, clean, frontYear, pack, textOf, unpack } from "./lists.js";
 import { fontsFor, paint, PAPERS } from "./picture.js";
 import { booksFromStatistics, isDatabase } from "./statistics.js";
 
 const $ = (id) => document.getElementById(id);
 const KEPT = "portolan";
+const HARDCOVER = "", HERE = location.origin + location.pathname.replace(/index\.html$/, ""); // the public name of this page at Hardcover. Without one there is no button
 const CLASSICS = { year: "2026", books: [["Dracula", "Bram Stoker", 418], ["The Time Machine", "H. G. Wells", 118], ["Pride and Prejudice", "Jane Austen", 432], ["Treasure Island", "Robert Louis Stevenson", 311],
   ["Ulysses", "James Joyce", 783, "abandoned"], ["Frankenstein", "Mary Shelley", 280], ["The War of the Worlds", "H. G. Wells", 192], ["Jane Eyre", "Charlotte Brontë", 532], ["The Hound of the Baskervilles", "Arthur Conan Doyle", 256],
   ["Emma", "Jane Austen", 474], ["Heart of Darkness", "Joseph Conrad", 112], ["Great Expectations", "Charles Dickens", 544], ["A Study in Scarlet", "Arthur Conan Doyle", 145], ["Kidnapped", "Robert Louis Stevenson", 276],
@@ -71,16 +73,31 @@ function say(text, bad = false) { $("said").textContent = text; $("said").classL
 
 function openYear(which) { year = which; books = years.get(which); show(); $("years").value = which; changed(0); }
 function listYears() { $("years").replaceChildren(...[...years.keys()].sort().reverse().map((y) => new Option(`${y} (${years.get(y).length})`, y))); }
+function take({ years: all, undated }, where, more = "", nothing = `There is no finished book ${where}.`) {
+  if (!all.size) throw new Error(undated ? `None of the ${undated} finished books ${where} has a date, so there is no year to draw.` : nothing);
+  years = all;
+  listYears();
+  openYear(frontYear(years));
+  const many = years.get(year).length;
+  say(`${many} ${many === 1 ? "book" : "books"} in ${year}.` + more + (undated ? ` ${undated} finished ${undated === 1 ? "book has" : "books have"} no date and can’t be placed.` : ""));
+}
 async function openFile(file) {
   if (!file) return;
   try {
     if (file.size > 3e8) throw new Error("This file is too large to be a list of books.");
-    const bytes = new Uint8Array(await file.arrayBuffer()), reader = isDatabase(bytes), found = reader ? booksFromStatistics(bytes) : booksFrom(textOf(bytes), new Date().getFullYear());
-    if (!found.years.size) throw new Error(reader ? "No book in these statistics was open for ten minutes yet." : found.undated ? `None of the ${found.undated} finished books in this file has a date, so there is no year to draw.` : "There is no finished book in this file.");
-    years = found.years;
-    listYears();
-    openYear(frontYear(years));
-    say(`${years.get(year).length} ${years.get(year).length === 1 ? "book" : "books"} in ${year}.` + (reader ? " Each tent is a day or a week of reading. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list." : "") + (found.undated ? ` ${found.undated} finished ${found.undated === 1 ? "book has" : "books have"} no date and can’t be placed.` : ""));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (isDatabase(bytes)) take(booksFromStatistics(bytes), "in these statistics", " Each tent is a day or a week of reading. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list.", "No book in these statistics was open for ten minutes yet.");
+    else take(booksFrom(textOf(bytes), new Date().getFullYear()), "in this file");
+  } catch (e) { say(e.message, true); }
+}
+async function fromHardcover() {
+  const back = location.search;
+  if (!HARDCOVER || !/[?&](code|error)=/.test(back)) return;
+  history.replaceState(null, "", HERE + location.hash); // the code in the address works only once
+  say("Reading your library at Hardcover …");
+  try {
+    const found = await arrive(HARDCOVER, back, HERE, sessionStorage, fetch, new Date().getFullYear());
+    if (found) take(found, "in your Hardcover library"); else say("Hardcover was not connected. Nothing has changed.");
   } catch (e) { say(e.message, true); }
 }
 
@@ -97,6 +114,8 @@ $("year").addEventListener("input", () => { year = $("year").value; changed(); }
 $("years").addEventListener("change", () => openYear($("years").value));
 $("list").addEventListener("submit", (e) => e.preventDefault());
 $("pick").addEventListener("click", () => $("file").click());
+for (const part of document.querySelectorAll(".hardcover")) part.hidden = !HARDCOVER;
+$("connect").addEventListener("click", async () => { try { location.href = await leave(HARDCOVER, HERE, sessionStorage); } catch { say("This browser doesn’t let the page connect to Hardcover. Its CSV export works, too.", true); } });
 $("file").addEventListener("change", () => { openFile($("file").files[0]); $("file").value = ""; });
 addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", (e) => { e.preventDefault(); if (!guest) openFile(e.dataTransfer.files[0]); });
@@ -148,4 +167,4 @@ async function start() {
   show(); redraw();
 }
 addEventListener("hashchange", () => { guest = false; start(); });
-start();
+start().then(fromHardcover);

@@ -41,6 +41,7 @@
 
   <section id="open" aria-label="Your books">
     <button type="button" id="pick" class="main">Open your list of books</button>
+    <button type="button" id="connect" class="hardcover" hidden>Connect Hardcover</button>
     <input type="file" id="file" hidden>
     <p id="said" role="status">It can come from Goodreads, StoryGraph, Hardcover, BookWyrm, LibraryThing, Openreads or KOReader. Or change the list below, that is somebody who only reads classics.</p>
     <details>
@@ -93,7 +94,7 @@
     <h2>On your e-reader</h2>
     <p>Portolan began as a plugin for <a href="https://koreader.rocks" rel="noopener">KOReader</a>, the free reading app for Kobo, Kindle, PocketBook and Android. There it draws the chart from your real reading days, with a tent for every day on the way, and shows it while the device sleeps. To see yours first, open <code>statistics.sqlite3</code> on this page. <a href="https://github.com/wesleysmyth/portolan.koplugin#install">Install the plugin</a>.</p>
     <h2>Good to know</h2>
-    <p>There is no account, no tracking and no server that sees your books. Your list is kept in this browser. A link to a chart carries the list inside the link itself, so whoever has the link can read it. From KOReader it carries how many days you read, not which ones.</p>
+    <p>There is no account, no tracking and no server that sees your books. Your list is kept in this browser. A link to a chart carries the list inside the link itself, so whoever has the link can read it. From KOReader it carries how many days you read, not which ones.<span class="hardcover" hidden> If you connect Hardcover, your browser asks Hardcover for your list directly. It may only read, and it gives the key back right after.</span></p>
     <p>Free and open source: <a href="https://github.com/wesleysmyth/portolan.koplugin">the plugin</a>, <a href="https://github.com/wesleysmyth/portolan.koplugin/tree/gh-pages">this page</a>. Made with Claude, which wrote most of the code. A portolan is a sea chart of the Middle Ages, drawn from what sailors had seen themselves.</p>
   </section>
 </main>

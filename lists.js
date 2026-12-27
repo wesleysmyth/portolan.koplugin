@@ -85,7 +85,7 @@ const STATUS = ["complete", "reading", "abandoned", "paused"], MOST = 99999; // 
 async function through(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
 export async function pack(year, books) {
   const { days, books: drawn } = sheetOf(year, books); // which days those were stays here
-  const list = books.map((b, i) => [b.title, b.author, b.pages, STATUS.indexOf(b.status), ...(b.on ? [drawn[i].days, b.read] : [])]);
+  const list = books.map((b, i) => [b.title, b.author, b.pages, STATUS.indexOf(b.status), ...(b.on ? [drawn[i].days, b.read] : b.read != null ? [null, b.read] : [])]);
   const bytes = await through(new TextEncoder().encode(JSON.stringify([days === null ? year : [year, days], ...list])), new CompressionStream("deflate-raw"));
   let text = "";
   for (const b of bytes) text += String.fromCharCode(b);
