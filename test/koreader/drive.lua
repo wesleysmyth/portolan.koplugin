@@ -331,12 +331,19 @@ function stories.sleep()
     if together then together.callback() end
     wait_until(function() return read(Sleep.file) == by_time end, 15)
     check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "and back, to the same picture as before")
+    local portolan, draw, pictures = ui().portolan, ui().portolan.draw_sleep_screen, 0
+    portolan.draw_sleep_screen = function(self, pause)
+        pictures = pictures + 1
+        local first = pictures == 1
+        return draw(self, function(now)
+            if first then first = false; together.callback() end -- switched back while the first picture is being drawn
+            pause(now)
+        end)
+    end
     if together then together.callback() end
-    wait(0.3)
-    check(read(Sleep.file) == by_time and Sleep.is_old(require("portolan/source").mark() .. " by author"), "while the first picture is still being drawn")
-    if together then together.callback() end
-    wait(3); wait_until(function() return read(Sleep.file) == by_time end, 8)
-    check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "a second change of mind isn't lost")
+    wait_until(function() return pictures == 2 and read(Sleep.file) == by_time end, 10)
+    check(pictures == 2 and read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "a second change of mind isn't lost", pictures .. " pictures drawn")
+    portolan.draw_sleep_screen = nil
     ui().portolan:draw_sleep_screen(function() G_reader_settings:makeTrue("portolan_by_author") end) -- switched as soon as the drawing has begun
     G_reader_settings:delSetting("portolan_by_author")
     check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "a picture is kept under the order in which it was drawn")
