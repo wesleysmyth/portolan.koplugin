@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portolan: your reading year as an old sea chart</title>
-<meta name="description" content="Turn the books you read this year into an old sea chart. Every book is an island. Works with Goodreads and StoryGraph exports. Free, no account, and your list stays in your browser.">
+<meta name="description" content="Turn the books you read this year into an old sea chart. Every book is an island. Works with Goodreads, StoryGraph and KOReader. Free, no account, and your list stays in your browser.">
 <link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/">
@@ -39,13 +39,14 @@
   </section>
 
   <section id="open" aria-label="Your books">
-    <button type="button" id="pick" class="main">Open a Goodreads or StoryGraph file</button>
-    <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" hidden>
+    <button type="button" id="pick" class="main">Open a Goodreads, StoryGraph or KOReader file</button>
+    <input type="file" id="file" hidden>
     <p id="said" role="status">Or change the list below. This is somebody who only reads classics.</p>
     <details>
       <summary>Where do I get that file?</summary>
       <p><b>Goodreads:</b> open <a href="https://www.goodreads.com/review/import" rel="noopener">Import and export</a> on a computer, choose <i>Export Library</i>, and download the file when it is ready.</p>
       <p><b>StoryGraph:</b> open <a href="https://app.thestorygraph.com/user-export" rel="noopener">Export your data</a> and generate the export. It has no page counts, so all islands get the same size until you type them in.</p>
+      <p><b>KOReader:</b> copy <code>statistics.sqlite3</code> from the folder <code>koreader/settings</code> on your e-reader (on a Kobo <code>.adds/koreader/settings</code>, which is hidden). It knows your real reading days, so the way through a book gets its tents.</p>
       <p>Any other CSV file works too if it has a column with titles and one with the days of finishing, written like 2026-03-02. The file is read in your browser and is not sent anywhere.</p>
     </details>
   </section>
@@ -77,16 +78,16 @@
   <section id="more">
     <h2>How to read it</h2>
     <dl>
-      <div><dt>Dotted line and cross</dt><dd>You sailed in, crossed the book and finished it.</dd></div>
-      <div><dt>Ship, flag and dashed coast</dt><dd>The book you are reading now. The rest of the land is still unknown.</dd></div>
+      <div><dt>Dotted line and cross</dt><dd>You sailed in, crossed the book and finished it. A small tent is a day of reading, a large one a week, where the file knows the days.</dd></div>
+      <div><dt>Ship, flag and dashed coast</dt><dd>The ship lies at the book you are reading now, the flag shows how far you got. The rest of the land is still unknown.</dd></div>
       <div><dt>Wreck</dt><dd>A book you gave up.</dd></div>
       <div><dt>Mountains, woods, dunes, houses</dt><dd>Each author has one kind of land.</dd></div>
       <div><dt>Sea serpent, whale, kraken</dt><dd>They live where nobody has read yet.</dd></div>
     </dl>
     <h2>On your e-reader</h2>
-    <p>Portolan began as a plugin for <a href="https://koreader.rocks" rel="noopener">KOReader</a>, the free reading app for Kobo, Kindle, PocketBook and Android. There it draws the chart from your real reading days, with a tent for every day on the way, and shows it while the device sleeps. <a href="https://github.com/wesleysmyth/portolan.koplugin#install">Install the plugin</a>.</p>
+    <p>Portolan began as a plugin for <a href="https://koreader.rocks" rel="noopener">KOReader</a>, the free reading app for Kobo, Kindle, PocketBook and Android. There it draws the chart from your real reading days, with a tent for every day on the way, and shows it while the device sleeps. To see yours first, open <code>statistics.sqlite3</code> on this page. <a href="https://github.com/wesleysmyth/portolan.koplugin#install">Install the plugin</a>.</p>
     <h2>Good to know</h2>
-    <p>There is no account, no tracking and no server that sees your books. Your list is kept in this browser. A link to a chart carries the list inside the link itself, so whoever has the link can read it.</p>
+    <p>There is no account, no tracking and no server that sees your books. Your list is kept in this browser. A link to a chart carries the list inside the link itself, so whoever has the link can read it. From KOReader it carries how many days you read, not which ones.</p>
     <p>Free and open source: <a href="https://github.com/wesleysmyth/portolan.koplugin">the plugin</a>, <a href="https://github.com/wesleysmyth/portolan.koplugin/tree/gh-pages">this page</a>. Made with Claude, which wrote most of the code. A portolan is a sea chart of the Middle Ages, drawn from what sailors had seen themselves.</p>
   </section>
 </main>

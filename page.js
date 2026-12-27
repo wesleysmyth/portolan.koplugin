@@ -1,5 +1,6 @@
 import { booksFrom, clean, frontYear, pack, unpack } from "./lists.js";
 import { fontsFor, paint, PAPERS } from "./picture.js";
+import { booksFromStatistics, isDatabase } from "./statistics.js";
 
 const $ = (id) => document.getElementById(id);
 const KEPT = "portolan";
@@ -11,7 +12,7 @@ const own = Math.round(Math.min(screen.width, screen.height) * devicePixelRatio)
 const phone = matchMedia("(pointer: coarse)").matches && tall / own > 1.6 && own >= 700;
 const SIZES = { portrait: ["Portrait, 3:4", 1680, 2240], square: ["Square", 1800, 1800], phone: phone ? ["This phone’s wallpaper", own, tall] : ["Phone wallpaper", 1170, 2532], desktop: ["Desktop wallpaper", 2560, 1440], print: ["A4 for printing", 2480, 3508], reader: ["E-reader", 1264, 1680] };
 
-let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false;
+let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false, days = null; // days: only from a link
 
 // ---- the chart ----
 let turn = 0, ready = null; // the picture as a file: Safari only shares what is there when the button is pressed
@@ -20,7 +21,7 @@ async function redraw() {
   $("save").disabled = $("link").disabled = $("share").disabled = !list.length;
   if (!list.length) { $("done").textContent = "The first book makes the first island."; return; }
   $("wait").hidden = false;
-  const chosen = { year: year.trim() || "a year", books: list }, [, w, h] = SIZES[size];
+  const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null }, [, w, h] = SIZES[size];
   await fontsFor(chosen);
   await new Promise((go) => setTimeout(go, 30)); // lets the browser show that something happens
   if (mine !== turn) return;
@@ -39,23 +40,23 @@ function changed(wait = 350) {
 
 // ---- the list ----
 function field(book, key, label, more = {}) {
-  const input = Object.assign(document.createElement("input"), { className: key, value: book[key] || "", placeholder: label, ...more });
+  const input = Object.assign(document.createElement("input"), { className: key, value: String(book[key] || "").replaceAll("\n", ", "), placeholder: label, ...more });
   input.setAttribute("aria-label", label);
-  input.addEventListener("input", () => { book[key] = key === "pages" ? Math.max(0, Math.min(9999, parseInt(input.value, 10) || 0)) : input.value; changed(); });
+  input.addEventListener("input", () => { book[key] = key === "pages" ? Math.max(0, Math.min(99999, parseInt(input.value, 10) || 0)) : input.value; changed(); });
   return input;
 }
 function row(book) {
   const li = document.createElement("li"), sub = document.createElement("div"), status = document.createElement("select"), gone = document.createElement("button");
   sub.className = "sub";
   status.setAttribute("aria-label", "How far");
-  for (const [value, text] of [["complete", "finished"], ["reading", "reading"], ["abandoned", "gave up"]]) status.add(new Option(text, value));
+  for (const [value, text] of [["complete", "finished"], ["reading", "reading"], ["paused", "put aside"], ["abandoned", "gave up"]]) status.add(new Option(text, value));
   status.value = book.status;
   status.addEventListener("change", () => { book.status = status.value; changed(0); });
   Object.assign(gone, { type: "button", className: "gone", textContent: "×", title: "Remove" });
   gone.setAttribute("aria-label", `Remove ${book.title || "this book"}`);
   gone.addEventListener("click", () => { books.splice(books.indexOf(book), 1); const next = li.nextElementSibling || li.previousElementSibling; li.remove(); (next ? next.querySelector(".gone") : $("add")).focus(); changed(0); });
   sub.append(field(book, "author", "Author", { maxLength: 120 }), status);
-  li.append(field(book, "title", "Title", { maxLength: 300 }), sub, field(book, "pages", "Pages", { type: "number", min: 0, max: 9999, inputMode: "numeric" }), gone);
+  li.append(field(book, "title", "Title", { maxLength: 300 }), sub, field(book, "pages", "Pages", { type: "number", min: 0, max: 99999, inputMode: "numeric" }), gone);
   return li;
 }
 function show() {
@@ -73,13 +74,13 @@ function listYears() { $("years").replaceChildren(...[...years.keys()].sort().re
 async function openFile(file) {
   if (!file) return;
   try {
-    if (file.size > 3e7) throw new Error("This file is too large to be a list of books.");
-    const found = booksFrom(await file.text(), new Date().getFullYear());
-    if (!found.years.size) throw new Error(found.undated ? `None of the ${found.undated} finished books in this file has a date, so there is no year to draw.` : "There is no finished book in this file.");
+    if (file.size > 3e8) throw new Error("This file is too large to be a list of books.");
+    const bytes = new Uint8Array(await file.arrayBuffer()), reader = isDatabase(bytes), found = reader ? booksFromStatistics(bytes) : booksFrom(new TextDecoder().decode(bytes), new Date().getFullYear());
+    if (!found.years.size) throw new Error(reader ? "No book in these statistics was open for ten minutes yet." : found.undated ? `None of the ${found.undated} finished books in this file has a date, so there is no year to draw.` : "There is no finished book in this file.");
     years = found.years;
     listYears();
     openYear(frontYear(years));
-    say(`${years.get(year).length} books in ${year}.` + (found.undated ? ` ${found.undated} finished ${found.undated === 1 ? "book has" : "books have"} no date and can’t be placed.` : ""));
+    say(`${years.get(year).length} ${years.get(year).length === 1 ? "book" : "books"} in ${year}.` + (reader ? " Each tent is a day or a week of reading. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list." : "") + (found.undated ? ` ${found.undated} finished ${found.undated === 1 ? "book has" : "books have"} no date and can’t be placed.` : ""));
   } catch (e) { say(e.message, true); }
 }
 
@@ -135,7 +136,7 @@ async function start() {
   const broken = location.hash.startsWith("#c=") && !guest;
   if (!guest) try { kept = JSON.parse(localStorage.getItem(KEPT)); kept = { ...kept, ...clean(kept.year, kept.books) }; } catch { kept = null; }
   if (kept?.books?.length) {
-    year = kept.year; books = kept.books;
+    year = kept.year; books = kept.books; days = kept.days ?? null;
     if (PAPERS[kept.paper]) paper = kept.paper;
     if (SIZES[kept.size]) size = kept.size;
     if (kept.credit === false) $("credit").checked = false;

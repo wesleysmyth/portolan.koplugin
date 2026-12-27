@@ -1,18 +1,19 @@
 # The web page of Portolan
 
-https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list or an export of Goodreads or StoryGraph. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
+https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads or StoryGraph, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
 
 Plain files, no build step and no packages:
 
 - `core.js`: the drawing, a port of the plugin's Lua code
 - `lists.js`: reads exports, packs a list into a link
+- `statistics.js`: reads KOReader's `statistics.sqlite3`
 - `picture.js`: puts drawing and letters together
 - `page.js`: everything you can press
 
 Run it with `python3 -m http.server` in this folder. Tests:
 
 ```
-node --test test/lists.mjs
+node --test test/lists.mjs test/statistics.mjs
 ```
 
 A book must have the same island here and on an e-reader. `test/dump.lua` draws charts with the plugin's code, `test/same.mjs` draws them again with `core.js` and compares them point for point. In a checkout of `main`:

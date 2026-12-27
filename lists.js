@@ -38,7 +38,7 @@ export function booksFrom(text, thisYear) {
   const names = (head || []).map((h) => h.trim().toLowerCase()), at = {};
   for (const [key, known] of Object.entries(COLUMNS)) at[key] = names.indexOf(known.find((k) => names.includes(k)));
   const dates = COLUMNS.date.map((k) => names.indexOf(k)).filter((i) => i >= 0);
-  if (at.title < 0) throw new Error("This file has no column called “Title”. Is it the CSV file from Goodreads or StoryGraph?");
+  if (at.title < 0) throw new Error("This file has no column called “Title”. Is it the CSV file from Goodreads or StoryGraph, or statistics.sqlite3 from KOReader?");
   if (at.date < 0 && at.status < 0) throw new Error("This file doesn’t say when the books were read, so they can’t be sorted into years.");
   const years = new Map(), get = (row, key) => (at[key] < 0 ? "" : (row[at[key]] || "").trim());
   let undated = 0;
@@ -49,7 +49,7 @@ export function booksFrom(text, thisYear) {
     const status = [shelf, ...get(row, "shelves").split(",")].some((s) => GAVE_UP.test(s.trim())) ? "abandoned" : /current|reading now|^reading/.test(shelf) ? "reading" : /^(to|want|plan|up next|paused|wish)/.test(shelf) ? "" : "complete";
     if (!status) continue;
     if (status !== "reading" && !date) { undated++; continue; }
-    found.push({ title, author: get(row, "author").split(/,(?! (?:jr|sr|ph))|;/i)[0].replace(/\s+/g, " ").trim(), pages: Math.min(9999, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, date: status === "reading" ? thisYear * 10000 + 9999 : date });
+    found.push({ title, author: get(row, "author").split(/,(?! (?:jr|sr|ph))|;/i)[0].replace(/\s+/g, " ").trim(), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, date: status === "reading" ? thisYear * 10000 + 9999 : date });
   }
   found.sort((a, b) => a.date - b.date);
   for (const { date, ...book } of found) { const year = String(Math.floor(date / 10000)); if (!years.has(year)) years.set(year, []); years.get(year).push(book); }
@@ -58,33 +58,41 @@ export function booksFrom(text, thisYear) {
 
 // The year to show first: the newest one that has more than a start.
 export function frontYear(years) {
-  const all = [...years.keys()].sort().reverse(), read = (y) => years.get(y).filter((b) => b.status !== "reading").length;
+  const all = [...years.keys()].sort().reverse(), read = (y) => years.get(y).filter((b) => b.on || b.status !== "reading").length;
   return all.find((y) => read(y) >= 3) || all.find((y) => read(y) > 0) || all[0];
 }
 
-// What the drawing wants. Books without a page count get the usual one of the list.
-export function sheetOf(year, books) {
+// What the drawing wants. Books without a page count get the usual one of the list. From KOReader come also the days a book was read on (`on`) and
+// the share read; a chart from a link has only the number of days, for each book and for all together (`total`).
+export function sheetOf(year, books, total = null) {
   const known = books.map((b) => b.pages).filter((p) => p > 0).sort((a, b) => a - b), usual = known[known.length >> 1] || 300;
-  const last = books.findLastIndex((b) => b.status === "reading");
-  const list = books.map((b, i) => ({ title: b.title, author: b.author, pages: b.pages || usual, status: b.status, read: b.status === "complete" ? 1 : b.status === "reading" ? 0.5 : 0.2, days: 0, current: i === last }));
-  const pages = known.length === books.length ? list.reduce((sum, b) => sum + Math.floor(b.pages * b.read + 0.5), 0) : null;
-  return { year, books: list, part: 1, parts: 1, pages, days: null };
+  const last = books.findLastIndex((b) => b.status === "reading"), on = books.every((b) => b.on) ? [...new Set(books.flatMap((b) => b.on))] : null;
+  const list = books.map((b, i) => ({ title: b.title, author: b.author, pages: b.pages || usual, status: b.status === "paused" ? "reading" : b.status,
+    read: b.status === "complete" ? 1 : b.read ?? (b.status === "abandoned" ? 0.2 : 0.5), days: b.on ? b.on.length : b.days || 0, current: i === last }));
+  const pages = known.length === books.length ? list.reduce((sum, b) => sum + Math.floor(b.pages * b.read + 0.5), 0) : null, newest = on && Math.floor(Math.max(0, ...on) / 10000);
+  return { year, books: list, part: 1, parts: 1, pages, days: on ? on.filter((d) => Math.floor(d / 10000) === newest).length : total };
 }
 
-const STATUS = ["complete", "reading", "abandoned"];
+const STATUS = ["complete", "reading", "abandoned", "paused"], MOST = 99999; // links depend on this order
 async function through(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
 export async function pack(year, books) {
-  const bytes = await through(new TextEncoder().encode(JSON.stringify([year, ...books.map((b) => [b.title, b.author, b.pages, STATUS.indexOf(b.status)])])), new CompressionStream("deflate-raw"));
+  const { days, books: drawn } = sheetOf(year, books); // which days those were stays here
+  const list = books.map((b, i) => [b.title, b.author, b.pages, STATUS.indexOf(b.status), ...(b.on ? [drawn[i].days, b.read] : [])]);
+  const bytes = await through(new TextEncoder().encode(JSON.stringify([days === null ? year : [year, days], ...list])), new CompressionStream("deflate-raw"));
   let text = "";
   for (const b of bytes) text += String.fromCharCode(b);
   return btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 export async function unpack(text) { // from a link, so anything may be in it
+  if (text.length > 60000) throw new Error("too long"); // 400 books need less than half of that
   const bytes = Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
-  const [year, ...books] = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream("deflate-raw"))));
-  return clean(year, books.map(([title, author, pages, status]) => ({ title, author, pages, status: STATUS[status] })));
+  const [head, ...books] = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream("deflate-raw")))), [year, days] = [head].flat();
+  const chart = clean(year, books.map(([title, author, pages, status, days, read]) => ({ title, author, pages, status: STATUS[status], days, read })));
+  return days === undefined ? chart : { ...chart, days: whole(days) };
 }
+const whole = (v) => Math.max(0, Math.min(MOST, Math.floor(+v) || 0));
 export function clean(year, books) { // lists from links and from an older version of this page
   const words = (v, most) => String(v ?? "").slice(0, most);
-  return { year: words(year, 14), books: books.slice(-400).map((b) => ({ title: words(b.title, 300), author: words(b.author, 120), pages: Math.max(0, Math.min(9999, Math.floor(+b.pages) || 0)), status: STATUS.includes(b.status) ? b.status : "complete" })).filter((b) => b.title) };
+  return { year: words(year, 14), books: books.slice(-400).map((b) => ({ title: words(b.title, 300), author: words(b.author, 120), pages: whole(b.pages), status: STATUS.includes(b.status) ? b.status : "complete",
+    ...(b.on ? { on: [b.on].flat().filter((d) => Number.isInteger(d) && d > 0 && d < 1e8) } : b.days != null && { days: whole(b.days) }), ...(b.read != null && { read: Math.max(0, Math.min(1, +b.read || 0)) }) })).filter((b) => b.title) };
 }

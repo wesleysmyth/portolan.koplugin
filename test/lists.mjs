@@ -58,6 +58,10 @@ test("a link gives back the same list, and a hostile one does no harm", async ()
   const books = [{ title: "吾輩は猫である", author: "夏目漱石", pages: 0, status: "reading" }, { title: "Emma", author: "Jane Austen", pages: 474, status: "complete" }];
   assert.deepEqual(await unpack(await pack("2026", books)), { year: "2026", books });
   const odd = await unpack(await pack("x".repeat(99), [{ title: { a: 1 }, author: null, pages: "1e99", status: "?" }, { title: "", author: "", pages: 1, status: "complete" }]));
-  assert.deepEqual(odd, { year: "x".repeat(14), books: [{ title: "[object Object]", author: "", pages: 9999, status: "complete" }] });
+  assert.deepEqual(odd, { year: "x".repeat(14), books: [{ title: "[object Object]", author: "", pages: 99999, status: "complete" }] });
   await assert.rejects(unpack("AAAA"));
+  const most = Array.from({ length: 400 }, (_, i) => ({ title: `${i} ${Math.sin(i)} a rather long title of a book`, author: `Author ${Math.cos(i)}`, pages: i, status: "complete" }));
+  const link = await pack("2026", most);
+  assert.equal((await unpack(link)).books.length, 400); assert.ok(link.length < 30000, `${link.length} characters`);
+  await assert.rejects(unpack("A".repeat(60001)), /too long/);
 });
