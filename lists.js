@@ -38,6 +38,8 @@ function dateOf(text) { // a number that sorts, or 0. Of several dates the last 
   return best || (/^\s*\d{4}\s*$/.test(text || "") ? +text * 10000 : 0);
 }
 
+export const firstOf = (authors) => authors.split(/,(?! (?:jr|sr|ph))|;/i)[0].replace(/\s+/g, " ").trim();
+
 // Returns { years: Map(year -> books in the order of reading), undated } or throws an Error made for reading.
 export function booksFrom(text, thisYear) {
   const [head, ...rows] = parseCsv(text);
@@ -57,7 +59,7 @@ export function booksFrom(text, thisYear) {
     if (!status) continue;
     if (status !== "reading" && !date) { undated++; continue; }
     const author = names[at.author] === "primary author" ? get(row, "author").replace(/^([^,]+), (.+)$/, "$2 $1") : get(row, "author"); // LibraryThing turns them round
-    found.push({ title, author: author.split(/,(?! (?:jr|sr|ph))|;/i)[0].replace(/\s+/g, " ").trim(), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, date: status === "reading" ? thisYear * 10000 + 9999 : date });
+    found.push({ title, author: firstOf(author), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, date: status === "reading" ? thisYear * 10000 + 9999 : date });
   }
   found.sort((a, b) => a.date - b.date);
   for (const { date, ...book } of found) { const year = String(Math.floor(date / 10000)); if (!years.has(year)) years.set(year, []); years.get(year).push(book); }

@@ -5,7 +5,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { booksFromStatistics, isDatabase, tablesOf } from "../statistics.js";
+import { isDatabase, tablesOf } from "../database.js";
+import { booksFromStatistics } from "../statistics.js";
 import { clean, frontYear, pack, sheetOf, unpack } from "../lists.js";
 
 function file(write) { // the bytes of a database
