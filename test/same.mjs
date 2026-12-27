@@ -7,7 +7,7 @@ let bad = 0;
 const check = (ok, what) => { if (!ok) bad++; console.log((ok ? "same  " : "OTHER ") + what); };
 for (const c of charts) {
   if (!/^[\w-]+$/.test(c.name)) throw new Error("strange name");
-  const start = performance.now(), map = draw(c.sheet, c.w, c.h, measure), ms = performance.now() - start, want = readFileSync(`${folder}/${c.name}.grey`);
+  const start = performance.now(), map = draw({ ...c.sheet, together: c.sheet.authors_together }, c.w, c.h, measure), ms = performance.now() - start, want = readFileSync(`${folder}/${c.name}.grey`);
   let points = 0, worst = 0;
   for (let i = 0; i < want.length; i++) if (want[i] !== map.px[i]) { points++; worst = Math.max(worst, Math.abs(want[i] - map.px[i])); }
   const texts = JSON.stringify(c.texts.map((t) => [t.text, t.x, t.y, t.px, t.style])) === JSON.stringify(map.texts.map((t) => [t.text, t.x, t.y, t.px, t.style]));

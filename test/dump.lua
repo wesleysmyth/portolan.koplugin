@@ -48,6 +48,11 @@ end
 for i, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 15, 758, 1024 }, { 15, 1264, 1680 }, { 32, 1264, 1680 }, { 15, 1680, 1264 }, { 22, 600, 800 }, { 9, 1080, 2160 } } do
     keep(("b%d-%dx%d"):format(c[1], c[2], c[3]), sheet(c[1], i), c[2], c[3])
 end
+local fours = sheet(15, 9) -- four books by each author, and the compass has to wait for one of them
+for i, b in ipairs(fours.books) do b.author = "Author " .. math.floor((i - 1) / 4) end
+fours.authors_together = true
+keep("by-author", fours, 1264, 1680)
+keep("sample-by-author", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, true)[1], 1264, 1680)
 keep("sample", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32)[1], 1264, 1680)
 
 local bit = require("bit")

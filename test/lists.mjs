@@ -97,6 +97,19 @@ test("only the last book being read has the ship", () => {
   assert.deepEqual(sheetOf("2026", books).books.map((b) => b.current), [false, false, true, false]);
   assert.equal(sheetOf("2026", books).pages, 300);
 });
+test("an author's books lie together if one wants that, and the book being read keeps the ship", () => {
+  const books = [["Dune", "Herbert"], ["Emma", "Austen"], ["scan 1", ""], ["Kim", "Kipling"], ["Persuasion", "Austen", "reading"], ["scan 2", ""]].map(([title, author, status = "complete"]) => ({ title, author, pages: 100, status }));
+  const names = (sheet) => sheet.books.map((b) => b.title + (b.current ? " (ship)" : "")).join(", ");
+  assert.equal(names(sheetOf("2026", books)), "Dune, Emma, scan 1, Kim, Persuasion (ship), scan 2");
+  assert.equal(names(sheetOf("2026", books, null, true)), "Dune, scan 1, Kim, Emma, Persuasion (ship), scan 2");
+  assert.equal(sheetOf("2026", books, null, true).together, true);
+});
+test("a link says whether an author's books lie together, and older links still work", async () => {
+  const books = [{ title: "Emma", author: "Jane Austen", pages: 474, status: "complete" }], read = [{ ...books[0], on: [20260102, 20260103], read: 1 }];
+  assert.deepEqual(await unpack(await pack("2026", books, true)), { year: "2026", books, together: true });
+  assert.deepEqual(await unpack(await pack("2026", read, true)), { year: "2026", books: [{ ...books[0], days: 2, read: 1 }], days: 2, together: true });
+  assert.deepEqual(await unpack(await pack("2026", books)), { year: "2026", books });
+});
 test("a link gives back the same list, and a hostile one does no harm", async () => {
   const books = [{ title: "吾輩は猫である", author: "夏目漱石", pages: 0, status: "reading" }, { title: "Emma", author: "Jane Austen", pages: 474, status: "complete" }];
   assert.deepEqual(await unpack(await pack("2026", books)), { year: "2026", books });

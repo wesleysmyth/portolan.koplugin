@@ -703,6 +703,12 @@ function planBook(book, weight, look, measure) {
   item.box = (scale) => { const p = item.plan(scale); return [p.x2 - p.x1, p.y2 - p.y1]; };
   return item;
 }
+// The compass comes a little after the middle of the voyage. Where an author's books lie together it waits until they are past.
+function compassPlace({ books, together }) {
+  let at = books.length - floor(books.length * 0.4);
+  while (together && at < books.length && books[at].author && books[at].author === books[at - 1].author) at++;
+  return at;
+}
 function planSheet(sheet, w, h, margin, u, measure) {
   const n = sheet.books.length, inner = margin * 0.8, area = [inner, inner, w - 1 - inner, h - 1 - inner];
   const [plate, lines] = planTitle(sheet, inner + 5 * u, inner + 5 * u, u, measure);
@@ -712,7 +718,7 @@ function planSheet(sheet, w, h, margin, u, measure) {
       nameRoom: (n <= 12 ? 175 : 128) * u * tight, gap: (n <= 12 ? 9 : 5.5) * u * tight };
     const items = sheet.books.map((b) => planBook(b, sqrt(max(usual / 3.2, min(usual * 3.2, b.pages)) / usual), look, measure));
     const r = (n <= 4 ? 70 : n <= 8 ? 60 : n <= 24 ? 50 : 40) * u * (0.6 + 0.4 * tight);
-    items.splice(n - floor(n * 0.4), 0, { compass: r, box: () => [r * 2 + 16 * u, r * 2.2 + 16 * u] });
+    items.splice(compassPlace(sheet), 0, { compass: r, box: () => [r * 2 + 16 * u, r * 2.2 + 16 * u] });
     const found = pack(items, area, [[area[0], area[1], plate[2] + 8 * u, plate[3] + 8 * u]]);
     if (found) return { items, plate, lines, look, ...found };
   }
@@ -885,7 +891,7 @@ function findCreatures(map, boxes, w, h, margin, largest, u, roll) {
   return found;
 }
 
-// sheet: { year, part, parts, pages, days, books: [{ title, author, pages, read, days, status, current }] }, pages and days may be null.
+// sheet: { year, part, parts, pages, days, books: [{ title, author, pages, read, days, status, current }] }, pages and days may be null. together: an author's books are neighbours.
 // measure(text, px, style) gives the width of a text. Returns the grey points and, apart from them, the texts.
 export function draw(sheet, w, h, measure) {
   const u = unit(w, h, sheet.books.length), [ink, margin] = frame(w, h, u), { items, scale, places, plate, lines: texts, look } = planSheet(sheet, w, h, margin, u, measure);
