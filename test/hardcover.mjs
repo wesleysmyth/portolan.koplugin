@@ -29,7 +29,7 @@ test("each reading gets its year, a book read twice in one year only one island"
     { title: "Middlemarch", author: "George Eliot", pages: 800, status: "paused", read: 0.25 },
     { title: "Emma", author: "Jane Austen", pages: 474, status: "complete" },
     { title: "Moby-Dick", author: "", pages: 0, status: "reading" }]);
-  assert.equal(undated, 2);
+  assert.deepEqual(undated, [{ title: "Long Ago", author: "A. Writer", pages: 300, status: "complete" }, { title: "Some Time", author: "A. Writer", pages: 300, status: "complete" }]);
 });
 test("how far somebody got travels with a link, so a friend sees the same chart", async () => {
   const books = booksFromHardcover(LIBRARY, 2026).years.get("2026");

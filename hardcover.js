@@ -40,21 +40,21 @@ export async function arrive(id, search, here, store, fetch, thisYear) {
 
 const OPEN = { 2: "reading", 4: "paused", 5: "abandoned" }; // 3 is read
 export function booksFromHardcover(library, thisYear) {
-  const found = [];
-  let undated = 0;
+  const found = [], undated = [];
   for (const { status_id, book, edition, user_book_reads: reads } of library) {
     if (!book.title) continue;
     const status = OPEN[status_id], byEnd = reads.filter((r) => r.finished_at).sort((a, b) => (a.finished_at < b.finished_at ? -1 : 1));
     const open = status && (reads.findLast((r) => !r.finished_at) ?? (status === "abandoned" && byEnd.pop()) ?? {}); // the day of giving up may be kept as the end
     const wrote = book.contributions.find((c) => /^(author)?$/i.test(c.contribution ?? "")) ?? book.contributions[0], islands = new Map(); // one a year
+    const island = (status, read) => ({ title: book.title, author: wrote?.author?.name ?? "", pages: Math.min(99999, read?.edition?.pages || edition?.pages || book.pages || 0), status });
     const put = (date, status, read) => {
-      const pages = Math.min(99999, read.edition?.pages || edition?.pages || book.pages || 0), share = status !== "complete" && pages && read.progress_pages ? Math.min(1, Math.round((read.progress_pages / pages) * 1000) / 1000) : null;
-      islands.set(date.slice(0, 4), { date, title: book.title, author: wrote?.author?.name ?? "", pages, status, ...(share !== null && { read: share }) });
+      const about = island(status, read), { pages } = about, share = status !== "complete" && pages && read.progress_pages ? Math.min(1, Math.round((read.progress_pages / pages) * 1000) / 1000) : null;
+      islands.set(date.slice(0, 4), { date, ...about, ...(share !== null && { read: share }) });
     };
     const since = status === "reading" ? thisYear + "-12-32" : open && (open.finished_at || open.paused_at || open.started_at); // what is being read now comes last
     if (since) put(since, status, open);
     for (const r of byEnd) put(r.finished_at, "complete", r);
-    if (!status && !byEnd.length) undated++;
+    if (!status && !byEnd.length) undated.push(island("complete", reads.at(-1)));
     found.push(...islands.values());
   }
   found.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

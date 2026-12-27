@@ -41,5 +41,6 @@ export function booksFromLibby(text, now) {
     if (!years.has(year)) years.set(year, []);
     years.get(year).push({ title, author, pages: 0, status: end > now ? "reading" : "complete" });
   }
-  return { years, undated: new Set(events.map((e) => e.key).filter((key) => !loans.has(key))).size };
+  const undated = new Map(events.filter((e) => !loans.has(e.key)).map(({ key, title, author }) => [key, { title, author, pages: 0, status: "complete" }]));
+  return { years, undated: [...undated.values()] };
 }

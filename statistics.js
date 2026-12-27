@@ -35,7 +35,7 @@ function read(bytes) {
   return years;
 }
 
-// Returns { years: Map(year -> books in the order of reading), undated: 0 } like booksFrom in lists.js.
+// Returns { years: Map(year -> books in the order of reading), undated: [] } like booksFrom in lists.js.
 export function booksFromStatistics(bytes) {
-  try { return { years: read(bytes), undated: 0 }; } catch (e) { throw e instanceof Told ? e : new Error("This file is damaged or was copied only in part. Copy it again while KOReader is closed."); }
+  try { return { years: read(bytes), undated: [] }; } catch (e) { throw e instanceof Told ? e : new Error("This file is damaged or was copied only in part. Copy it again while KOReader is closed."); }
 }

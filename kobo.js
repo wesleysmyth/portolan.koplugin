@@ -51,16 +51,15 @@ function read(bytes) {
     if (+row.ContentType === 9 && row.WordCount > 0) words.set(row.BookID, (words.get(row.BookID) || 0) + row.WordCount); // a chapter
     if (+row.ContentType === 6 && row.ReadStatus > 0 && !/^image|html|nebo/.test(row.MimeType) && tidy(row.Title)) rows.push(row); // no pictures, articles or notebooks
   }
-  const events = eventsOf(tables);
-  let undated = 0;
+  const events = eventsOf(tables), undated = new Map();
   for (const row of rows) {
     const { finished = 0, finishedToo = 0, seconds = 0, turns = [], sessions = [] } = events.get(row.ContentID) || {}, times = turns.length ? turns : sessions, done = row.ReadStatus === 2;
     const spent = Math.max(seconds, row.TimeSpentReading || 0), share = Math.max(0, Math.min(1, row.___PercentRead / 100)) || 0;
     if (!done && (spent ? spent < WORTH_A_MAP : share < FAR_ENOUGH / 100)) continue;
     const last = done ? Math.max(finished, timeOf(row.LastTimeFinishedReading)) || finishedToo || timeOf(row.DateLastRead) : Math.max(timeOf(row.DateLastRead), ...times);
-    if (!last) { undated += done; continue; }
     const pages = row.StorePages > 0 ? row.StorePages : Math.round((words.get(row.ContentID) || Math.max(0, row.StoreWordCount || 0, row.WordCount || 0, (row.Duration || 0) * WORDS_A_SECOND)) / WORDS_A_PAGE);
     const book = { title: tidy(row.Title), author: firstOf(tidy(row.Attribution)), pages, done, share, last, on: new Set(times.map(dayOf)) }, name = book.title + "\n" + book.author, twin = byName.get(name);
+    if (!last) { if (done) undated.set(name, { title: book.title, author: book.author, pages, status: "complete" }); continue; }
     if (twin) { // bought and copied, or an old file and a new one
       const [best, other] = (book.done - twin.done || book.last - twin.last) > 0 ? [book, twin] : [twin, book];
       byName.set(name, { ...best, pages: best.pages || other.pages, on: new Set([...best.on, ...other.on]) });
@@ -71,7 +70,7 @@ function read(bytes) {
     if (!years.has(year)) years.set(year, []);
     years.get(year).push({ title, author, pages, status: done ? "complete" : i === all.length - 1 ? "reading" : "paused", read: done ? 1 : share, ...(days.length && { on: days }) });
   });
-  return { years, undated };
+  return { years, undated: [...undated].filter(([name]) => !byName.get(name)?.done).map(([, book]) => book) };
 }
 
 export function isKobo(bytes) { try { return tablesOf(bytes).has("content"); } catch { return false; } }

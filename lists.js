@@ -27,7 +27,7 @@ const COLUMNS = { // the names that book sites and apps give them, best first; u
   title: ["title", "book title", "book"], author: ["author", "authors", "primary author", "author name", "author(s)", "author text"],
   pages: ["number of pages", "pages", "page count", "num pages", "pagecount"],
   date: ["date read", "last date read", "date finished", "finished", "finished on", "finish date", "end date", "read date", "dates read", "stopped date", "readings"],
-  status: ["exclusive shelf", "read status", "status", "shelf", "reading status"], shelves: ["bookshelves", "tags"], stopped: ["stopped date"], deleted: ["deleted"],
+  status: ["exclusive shelf", "read status", "status", "shelf", "reading status"], shelves: ["bookshelves", "tags"], added: ["date added", "added"], stopped: ["stopped date"], deleted: ["deleted"],
 };
 const GAVE_UP = /^(did.?not.?finish(ed)?|dnf|abandoned|gave.?up|given.?up|unfinished|stopped(.?reading)?)$/i; // a whole shelf name: "unfinished-tales" is something else
 
@@ -40,7 +40,8 @@ function dateOf(text) { // a number that sorts, or 0. Of several dates the last 
 
 export const firstOf = (authors) => authors.split(/,(?! (?:jr|sr|ph))|;/i)[0].replace(/\s+/g, " ").trim();
 
-// Returns { years: Map(year -> books in the order of reading), undated } or throws an Error made for reading.
+// Returns { years: Map(year -> books in the order of reading), undated: finished books without a day, in the order of adding }
+// or throws an Error made for reading. Goodreads loses days that the reader has set, sometimes those of whole years.
 export function booksFrom(text, thisYear) {
   const [head, ...rows] = parseCsv(text);
   const names = (head || []).map((h) => h.trim().toLowerCase().replaceAll("_", " ")), at = {};
@@ -49,27 +50,33 @@ export function booksFrom(text, thisYear) {
   if (at.title < 0) throw new Error("This file has no column called “Title”. Is it the file that your book site or app exports, or statistics.sqlite3 from KOReader?");
   if (at.date < 0 && at.status < 0) throw new Error("This file doesn’t say when the books were read, so they can’t be sorted into years.");
   const years = new Map(), get = (row, key) => (at[key] < 0 ? "" : (row[at[key]] || "").trim());
-  let undated = 0;
-  const found = [];
+  const found = [], undated = [];
   for (const row of rows) {
     const title = get(row, "title"), shelf = get(row, "status").toLowerCase(), date = dates.reduce((found, i) => found || dateOf(row[i]), 0);
     if (!title || get(row, "deleted").toLowerCase() === "true") continue;
     const stopped = dateOf(get(row, "stopped")) > 0 && !dateOf(get(row, "date"));
     const status = stopped || [shelf, ...get(row, "shelves").split(",")].some((s) => GAVE_UP.test(s.trim())) ? "abandoned" : /current|reading now|^reading|in.progress/.test(shelf) ? "reading" : /^(to|want|plan|up next|paused|wish)/.test(shelf) ? "" : "complete";
     if (!status) continue;
-    if (status !== "reading" && !date) { undated++; continue; }
     const author = names[at.author] === "primary author" ? get(row, "author").replace(/^([^,]+), (.+)$/, "$2 $1") : get(row, "author"); // LibraryThing turns them round
-    found.push({ title, author: firstOf(author), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, date: status === "reading" ? thisYear * 10000 + 9999 : date });
+    const book = { title, author: firstOf(author), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status };
+    if (status === "reading" || date) found.push({ ...book, date: status === "reading" ? thisYear * 10000 + 9999 : date }); else undated.push({ ...book, date: dateOf(get(row, "added")) });
   }
-  found.sort((a, b) => a.date - b.date);
+  for (const list of [found, undated]) list.sort((a, b) => a.date - b.date);
   for (const { date, ...book } of found) { const year = String(Math.floor(date / 10000)); if (!years.has(year)) years.set(year, []); years.get(year).push(book); }
-  return { years, undated };
+  return { years, undated: undated.map(({ date, ...book }) => book) };
 }
 
 // The year to show first: the newest one that has more than a start.
 export function frontYear(years) {
   const all = [...years.keys()].sort().reverse(), read = (y) => years.get(y).filter((b) => b.on || b.status !== "reading").length;
   return all.find((y) => read(y) >= 3) || all.find((y) => read(y) > 0) || all[0];
+}
+
+// Where dates are lost, whole years may be missing. So all from the oldest one on can be chosen, at least five and at most 31.
+export function fillYears(years, thisYear) {
+  const oldest = Math.min(thisYear - 4, ...[...years.keys()].map(Number)), all = new Map(years);
+  for (let y = Math.max(oldest, thisYear - 30); y <= thisYear; y++) if (!all.has(String(y))) all.set(String(y), []);
+  return all;
 }
 
 // The same books with each author's together. Every group lies where its last book was, so the voyage ends at the same book.
@@ -107,8 +114,8 @@ export async function unpack(text) { // from a link, so anything may be in it
   return { ...chart, ...(days != null && { days: whole(days) }), ...(together && { together: true }) };
 }
 const whole = (v) => Math.max(0, Math.min(MOST, Math.floor(+v) || 0));
-export function clean(year, books) { // lists from links and from an older version of this page
+export function clean(year, books, most = 400) { // lists from links and from an older version of this page
   const words = (v, most) => String(v ?? "").slice(0, most);
-  return { year: words(year, 14), books: books.slice(-400).map((b) => ({ title: words(b.title, 300), author: words(b.author, 120), pages: whole(b.pages), status: STATUS.includes(b.status) ? b.status : "complete",
+  return { year: words(year, 14), books: books.slice(-most).map((b) => ({ title: words(b.title, 300), author: words(b.author, 120), pages: whole(b.pages), status: STATUS.includes(b.status) ? b.status : "complete",
     ...(b.on ? { on: [b.on].flat().filter((d) => Number.isInteger(d) && d > 0 && d < 1e8) } : b.days != null && { days: whole(b.days) }), ...(b.read != null && { read: Math.max(0, Math.min(1, +b.read || 0)) }) })).filter((b) => b.title) };
 }

@@ -1,7 +1,7 @@
 // usage: node --test test/lists.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { booksFrom, frontYear, pack, parseCsv, sheetOf, textOf, unpack } from "../lists.js";
+import { booksFrom, clean, fillYears, frontYear, pack, parseCsv, sheetOf, textOf, unpack } from "../lists.js";
 
 const GOODREADS = `Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies
 1,"Dune (Dune, #1)",Frank Herbert,"Herbert, Frank",,"=""0441172717""","=""9780441172719""",5,4.27,Ace,Paperback,658,2019,1965,2026/03/02,2026/01/01,,,read,"Loved it,
@@ -20,11 +20,36 @@ test("a Goodreads export: sorted into years by the day of finishing, wishes and 
   assert.deepEqual(years.get("2026").map((b) => [b.title, b.author, b.pages, b.status]), [
     ["Emma", "Jane Austen", 474, "complete"], ["Ulysses", "James Joyce", 783, "abandoned"], ["Dune (Dune, #1)", "Frank Herbert", 658, "complete"],
     ["Middlemarch", "George Eliot", 0, "complete"], ["Moby-Dick", "Herman Melville", 720, "reading"]]);
-  assert.equal(undated, 1);
+  assert.deepEqual(undated, [{ title: "Long Ago", author: "A. Writer", pages: 300, status: "complete" }], "the visitor can still put it into a year by hand");
   assert.equal(frontYear(years), "2026");
+});
+test("finished books that lost their date lie in the order of adding, so the ones of this year are together at the end", () => {
+  const { undated } = booksFrom(`Title,Author,Date Read,Date Added,Exclusive Shelf
+New,A. Writer,,2026/11/30,read
+Nobody knows,A. Writer,,,read
+Old,A. Writer,,2012/05/01,read
+Left,A. Writer,,2026/02/01,did-not-finish
+Dated,A. Writer,2026/03/01,2026/01/01,read
+Wish,A. Writer,,2026/12/01,to-read
+`, 2026);
+  assert.deepEqual(undated.map((b) => [b.title, b.status]), [["Nobody knows", "complete"], ["Old", "complete"], ["Left", "abandoned"], ["New", "complete"]]);
 });
 test("a book being read in January doesn't hide the year that just ended", () => {
   assert.equal(frontYear(booksFrom(GOODREADS, 2027).years), "2026");
+});
+test("a year whose dates are all gone can still be chosen", () => {
+  const read = [{ title: "Emma" }], keys = (years) => [...years.keys()].sort();
+  const years = fillYears(new Map([["2019", read]]), 2026);
+  assert.deepEqual(keys(years), ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026"]);
+  assert.equal(years.get("2019"), read); assert.deepEqual(years.get("2026"), []);
+  assert.deepEqual(keys(fillYears(new Map([["2025", read]]), 2026)), ["2022", "2023", "2024", "2025", "2026"], "somebody new at Goodreads has older books, too");
+  assert.deepEqual(keys(fillYears(new Map(), 2026)), ["2022", "2023", "2024", "2025", "2026"]);
+  assert.equal(fillYears(new Map([["1066", read]]), 2026).size, 32, "a typing error makes no list of a thousand years");
+});
+test("a long list of books without a date survives a reload", () => {
+  const many = Array.from({ length: 900 }, (_, i) => ({ title: "Book " + i, author: "", pages: 0, status: "complete" }));
+  assert.equal(clean("", many, 5000).books.length, 900);
+  assert.equal(clean("", many).books.length, 400, "a list from a link stays small");
 });
 test("a StoryGraph export: no pages, several authors, several readings", () => {
   const { years } = booksFrom(`Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read,Dates Read,Read Count,Moods,Star Rating,Tags,Owned?
@@ -47,7 +72,7 @@ Someday,A. Writer,https://books.example/book/6,,,,,,,,,,,,,,300,,,,,,,,,to-read,
 `, 2026);
   assert.deepEqual(short(years.get("2026")), [["Emma", "Jane Austen", 474, "complete"], ["Ulysses", "James Joyce", 783, "abandoned"], ["Clarissa", "Samuel Richardson", 1534, "abandoned"],
     ["Dracula", "Bram Stoker", 418, "complete"], ["Moby-Dick", "Herman Melville", 720, "reading"]]);
-  assert.equal(undated, 0);
+  assert.deepEqual(undated, []);
 });
 test("an Openreads export: several readings in one field, and what lies in its trash stays there", () => {
   const { years } = booksFrom(`title,subtitle,author,description,status,favourite,deleted,rating,pages,publication_year,isbn,olid,tags,my_review,notes,book_format,readings,date_added,date_modified

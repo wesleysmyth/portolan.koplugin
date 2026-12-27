@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Goodreads Year in Books 2026: missing books, and a chart of your own</title>
+<meta name="description" content="Your Goodreads export has every book of your year. How to get it, what to do about books without a date, and how to turn 2026 into an old sea chart. Free, and nothing is uploaded.">
+<link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/goodreads/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/goodreads/">
+<meta property="og:title" content="Your own Goodreads year in books">
+<meta property="og:description" content="Your Goodreads export has every book of your year. How to get it, what to do about books without a date, and how to turn 2026 into an old sea chart. Free, and nothing is uploaded.">
+<meta property="og:image" content="https://wesleysmyth.github.io/portolan.koplugin/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Your own Goodreads year in books</h1>
+    <p>Goodreads has a Year in Books of its own. For a picture of your own, to keep or to hang up, take the list of your books along. This page draws it as an old sea chart, and a longer book gets a larger island.</p>
+  </header>
+
+  <figure id="chart">
+    <img id="paper" src="chart.webp" width="1080" height="1440" alt="A sea chart titled A chart of the books read in 2026: twelve islands named after classics, a small one for The Call of the Wild and a very large one for The Count of Monte Cristo, the wreck of Walden, a compass rose, a whale, and a ship at War and Peace">
+    <figcaption>A made-up sample. Every book is an island, a cross means finished, the wreck is a book that was given up, and the ship lies at the one being read now.</figcaption>
+  </figure>
+
+  <section id="open">
+    <h2>How to export your books</h2>
+    <ol>
+      <li>On a computer, open <a href="https://www.goodreads.com/review/import" rel="noopener">Import and export</a> at Goodreads. You also find it under <i>My Books</i>, on the left under <i>Tools</i>. The app doesn’t have it.</li>
+      <li>Press <i>Export Library</i>. With many books it takes some minutes.</li>
+      <li>A link appears that begins with <i>Your export from</i>. Click it and save the file.</li>
+      <li>Open Portolan, press <i>Open your list of books</i> and choose that file.</li>
+    </ol>
+    <p><a class="main" href="../">Open Portolan</a></p>
+
+    <h2>If a book is missing</h2>
+    <p>A book belongs to a year by the day you finished it. Without that day, Portolan can’t know the year of a book on your <i>Read</i> shelf. On the website of Goodreads, click <i>edit</i> in the column <i>date read</i> of your books. In the Android app, press <i>Add or edit dates read</i> on the page of the book.</p>
+    <p>Sometimes Goodreads shows a date and the export leaves it out. Some people have reported that for hundreds of books. So Portolan lists the books without a date, the ones you added last first. Choose the year there and put each book into it with one press.</p>
+    <p>A book that you read twice has only one date in the export, so it is in one year only.</p>
+    <h2>What the chart knows</h2>
+    <p>The export has the page counts, the shelves and, where they aren’t lost, the days of finishing. A book on a shelf called <i>did-not-finish</i>, <i>dnf</i> or <i>abandoned</i> becomes a wreck. The export doesn’t say on which days you read, so there are no tents along the way as with a Kindle or a Kobo.</p>
+    <h2>Is that safe?</h2>
+    <p>The export also holds your ratings, reviews and private notes. Portolan doesn’t use them. The file is read in your browser and not sent anywhere.</p>
+    <h2>Another reader?</h2>
+    <p>There are also guides for <a href="../storygraph/">StoryGraph</a>, <a href="../kindle/">Kindle</a>, <a href="../kobo/">Kobo</a> and <a href="../libby/">Libby</a>. <a href="../">Portolan</a> also reads Hardcover, BookWyrm, LibraryThing, Openreads and KOReader, or you type your books.</p>
+    <p>Free and <a href="https://github.com/wesleysmyth/portolan.koplugin">open source</a>, made with Claude, which wrote most of the code. Not made by Goodreads and not connected with it.</p>
+  </section>
+</main>
+</body>
+</html>

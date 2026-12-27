@@ -39,7 +39,7 @@ const read = async (lines, done = [SINCE]) => booksFromKindle(zip({ [SESSIONS]: 
 test("a finished book has its reading days, and fifty pages of land for every hour", async () => {
   const got = await read([session("Emma", "2026-03-03T18:00Z", 90), session("Emma", "2026-03-01T18:00Z", 60), session("Emma", "2026-03-01T20:00Z", 30)], [SINCE, mark("Emma", "2026-03-03")]);
   assert.deepEqual([...got.years], [["2026", [{ title: "Emma", author: "", pages: 150, status: "complete", on: [20260301, 20260303] }]]]);
-  assert.equal(got.undated, 0);
+  assert.deepEqual(got.undated, []);
 });
 
 test("the days are those of the reader, not those of London", async () => { // nine in the evening in New York is the next day there

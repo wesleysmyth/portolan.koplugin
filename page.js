@@ -3,13 +3,13 @@ import { arrive, leave } from "./hardcover.js";
 import { booksFromKindle, booksFromSessions } from "./kindle.js";
 import { booksFromKobo, isKobo } from "./kobo.js";
 import { booksFromLibby } from "./libby.js";
-import { booksFrom, clean, frontYear, pack, textOf, unpack } from "./lists.js";
+import { booksFrom, clean, fillYears, frontYear, pack, textOf, unpack } from "./lists.js";
 import { fontsFor, paint, PAPERS } from "./picture.js";
 import { booksFromStatistics } from "./statistics.js";
 import { isZip } from "./zip.js";
 
 const $ = (id) => document.getElementById(id);
-const KEPT = "portolan";
+const KEPT = "portolan", YEARS = [$("years"), $("into")]; // two menus of years: above the list, and where books without a date go
 const HARDCOVER = "", HERE = location.origin + location.pathname.replace(/index\.html$/, ""); // the public name of this page at Hardcover. Without one there is no button
 const FROM_KINDLE = " Each tent is a day or a week of reading. Amazon gives no page counts, so the land comes from your hours, 50 pages for each.", NOTHING_ON_KINDLE = "No book in this Kindle history was open for ten minutes yet.";
 const CLASSICS = { year: "2026", books: [["Dracula", "Bram Stoker", 418], ["The Time Machine", "H. G. Wells", 118], ["Pride and Prejudice", "Jane Austen", 432], ["Treasure Island", "Robert Louis Stevenson", 311],
@@ -20,13 +20,13 @@ const own = Math.round(Math.min(screen.width, screen.height) * devicePixelRatio)
 const phone = matchMedia("(pointer: coarse)").matches && tall / own > 1.6 && own >= 700;
 const SIZES = { portrait: ["Portrait, 3:4", 1680, 2240], square: ["Square", 1800, 1800], phone: phone ? ["This phone’s wallpaper", own, tall] : ["Phone wallpaper", 1170, 2532], desktop: ["Desktop wallpaper", 2560, 1440], print: ["A4 for printing", 2480, 3508], reader: ["E-reader", 1264, 1680] };
 
-let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false, days = null; // days: only from a link
+let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false, days = null, undated = []; // days: only from a link; undated: books that wait for a year
 
 // ---- the chart ----
 let turn = 0, ready = null; // the picture as a file: Safari only shares what is there when the button is pressed
 async function redraw() {
   const mine = ++turn, list = books.filter((b) => b.title.trim());
-  $("save").disabled = $("link").disabled = $("share").disabled = !list.length;
+  $("save").disabled = $("link").disabled = $("share").disabled = !list.length; $("paper").classList.toggle("old", !list.length);
   if (!list.length) { $("done").textContent = "The first book makes the first island."; return; }
   $("wait").hidden = false;
   const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null, together: $("together").checked }, [, w, h] = SIZES[size];
@@ -43,7 +43,8 @@ async function redraw() {
 let soon;
 function changed(wait = 350) {
   clearTimeout(soon); soon = setTimeout(redraw, wait);
-  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], paper, size, credit: $("credit").checked, together: $("together").checked })); } catch { /* a private window */ }
+  if (years) listYears(); // the numbers of books
+  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], undated, paper, size, credit: $("credit").checked, together: $("together").checked })); } catch { /* a private window */ }
 }
 
 // ---- the list ----
@@ -67,25 +68,47 @@ function row(book) {
   li.append(field(book, "title", "Title", { maxLength: 300 }), sub, field(book, "pages", "Pages", { type: "number", min: 0, max: 99999, inputMode: "numeric" }), gone);
   return li;
 }
+function offer() { // the books without a date, the newest first
+  const count = () => { $("undated").hidden = !undated.length; $("undated").querySelector("summary").textContent = undated.length === 1 ? "1 book without a date" : `${undated.length} books without a date`; };
+  $("undated").querySelector("ul").replaceChildren(...undated.toReversed().map((book) => {
+    const li = document.createElement("li"), put = Object.assign(document.createElement("button"), { type: "button", textContent: "+" }), title = Object.assign(document.createElement("i"), { textContent: book.title });
+    put.setAttribute("aria-label", `Add ${book.title}`); put.title = "Add";
+    put.addEventListener("click", () => {
+      const end = books.findLastIndex((b) => b.status !== "reading") + 1, next = li.nextElementSibling || li.previousElementSibling; // what is being read now stays last
+      undated.splice(undated.indexOf(book), 1); books.splice(end, 0, book);
+      $("books").insertBefore(row(book), $("books").children[end] || null);
+      li.remove(); count(); say(`${book.title} is now in ${year}.`); (next ? next.querySelector("button") : $("add")).focus(); changed(0);
+    });
+    li.append(put, title, book.author && ` ${book.author}`, book.status === "abandoned" ? " (gave up)" : "");
+    return li;
+  }));
+  count();
+}
 function show() {
   $("year").value = year;
   $("books").replaceChildren(...books.map(row));
   $("size").value = size;
   document.querySelector(`#papers [value=${paper}]`).checked = true;
-  $("years").hidden = !years || years.size < 2;
+  for (const menu of YEARS) menu.hidden = !years || years.size < 2;
+  offer();
   $("guest").hidden = !guest; $("open").hidden = $("list").hidden = guest;
 }
 function say(text, bad = false) { $("said").textContent = text; $("said").classList.toggle("bad", bad); }
 
-function openYear(which) { year = which; books = years.get(which); show(); $("years").value = which; changed(0); }
-function listYears() { $("years").replaceChildren(...[...years.keys()].sort().reverse().map((y) => new Option(`${y} (${years.get(y).length})`, y))); }
-function take({ years: all, undated }, where, more = "", nothing = `There is no finished book ${where}.`) {
-  if (!all.size) throw new Error(undated ? `None of the ${undated} finished books ${where} has a date, so there is no year to draw.` : nothing);
-  years = all;
-  listYears();
-  openYear(frontYear(years));
+function openYear(which) { year = which; books = years.get(which); show(); changed(0); }
+function listYears() { // in both menus
+  const here = [...years].find(([, list]) => list === books)?.[0];
+  for (const menu of YEARS) menu.replaceChildren(...[...years.keys()].sort().reverse().map((y) => new Option(`${y} (${years.get(y).length})`, y, y === here, y === here)));
+  if (!here) for (const menu of YEARS) menu.selectedIndex = -1; // the year on the screen has a name of its own
+}
+function take(found, where, more = "", nothing = `There is no finished book ${where}.`) {
+  const lost = found.undated.length;
+  if (!found.years.size && !lost) throw new Error(nothing);
+  years = lost ? fillYears(found.years, new Date().getFullYear()) : found.years; undated = found.undated;
+  openYear(found.years.size ? frontYear(years) : String(new Date(Date.now() - 31 * 864e5).getFullYear())); // in January most people still look back
   const many = years.get(year).length;
-  say(`${many} ${many === 1 ? "book" : "books"} in ${year}.` + more + (undated ? ` ${undated} finished ${undated === 1 ? "book has" : "books have"} no date and can’t be placed.` : ""));
+  say(many ? `${many} ${many === 1 ? "book" : "books"} in ${year}.` + more + (lost ? ` ${lost} ${lost === 1 ? "book has" : "books have"} no date. Choose a year and add ${lost === 1 ? "it" : "them"} below.` : "")
+    : `No finished book ${where} has a date. Choose a year and add ${lost === 1 ? "the book" : `the ${lost} books`} below.`);
 }
 async function openFile(file) {
   if (!file) return;
@@ -126,7 +149,7 @@ for (const [key, [name]] of Object.entries(SIZES)) $("size").add(new Option(name
 $("size").addEventListener("change", () => { size = $("size").value; changed(0); });
 for (const tick of ["credit", "together"]) $(tick).addEventListener("change", () => changed(0));
 $("year").addEventListener("input", () => { year = $("year").value; changed(); });
-$("years").addEventListener("change", () => openYear($("years").value));
+for (const menu of YEARS) menu.addEventListener("change", () => openYear(menu.value));
 $("list").addEventListener("submit", (e) => e.preventDefault());
 $("pick").addEventListener("click", () => $("file").click());
 for (const part of document.querySelectorAll(".hardcover")) part.hidden = !HARDCOVER;
@@ -136,7 +159,7 @@ addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", (e) => { e.preventDefault(); if (!guest) openFile(e.dataTransfer.files[0]); });
 function add() { const book = { title: "", author: "", pages: 0, status: "complete" }; books.push(book); $("books").append(row(book)); $("books").lastChild.querySelector(".title").focus(); }
 $("add").addEventListener("click", add);
-$("clear").addEventListener("click", () => { if (books.length > 1 && !confirm("Empty the whole list?")) return; books = []; years = null; show(); say("Type a title to begin."); add(); changed(0); });
+$("clear").addEventListener("click", () => { if ((books.length > 1 || undated.length || years?.size > 1) && !confirm("Empty the whole list?")) return; books = []; years = null; undated = []; show(); say("Type a title to begin."); add(); changed(0); });
 $("own").addEventListener("click", () => { history.replaceState(null, "", location.pathname); guest = false; start(); });
 
 // ---- taking it along ----
@@ -168,15 +191,16 @@ async function start() {
   const sent = /^#c=([\w-]+)$/.exec(location.hash);
   if (sent) try { kept = await unpack(sent[1]); guest = kept.books.length > 0; } catch { kept = null; }
   const broken = location.hash.startsWith("#c=") && !guest;
-  if (!guest) try { kept = JSON.parse(localStorage.getItem(KEPT)); kept = { ...kept, ...clean(kept.year, kept.books) }; } catch { kept = null; }
+  if (!guest) try { kept = JSON.parse(localStorage.getItem(KEPT)); kept = { ...kept, ...clean(kept.year, kept.books, 5000) }; } catch { kept = null; }
   $("together").checked = kept?.together === true;
-  if (kept?.books?.length) {
+  if (kept?.books?.length || kept?.undated?.length || kept?.years?.some?.((y) => y?.[1]?.length)) {
     year = kept.year; books = kept.books; days = kept.days ?? null;
     if (PAPERS[kept.paper]) paper = kept.paper;
     if (SIZES[kept.size]) size = kept.size;
     if (kept.credit === false) $("credit").checked = false;
-    try { years = kept.years ? new Map(kept.years.map(([y, list]) => [String(y), clean(y, list).books])) : null; } catch { years = null; }
-    if (years) { listYears(); if (years.has(year)) { books = years.get(year); $("years").value = year; } }
+    try { years = kept.years ? new Map(kept.years.map(([y, list]) => [String(y), clean(y, list, 5000).books])) : null; } catch { years = null; }
+    try { undated = clean("", kept.undated, 5000).books; } catch { undated = []; } // an older version of this page kept none
+    if (years) { if (years.has(year)) books = years.get(year); listYears(); }
     if (!guest) say("This is the list you had here last time.");
   } else { year = CLASSICS.year; books = structuredClone(CLASSICS.books); }
   if (broken) say("The chart in this link can’t be read. Maybe a piece of the link is missing.", true);

@@ -12,7 +12,7 @@ test("a returned loan is a book of the year it went back in, in the order of ret
     line("Emma", "Jane Austen", "March 01, 2026 18:22", "Borrowed", "21 days"), line("Dracula", "Bram Stoker", "December 20, 2025 18:22", "Borrowed", "21 days"));
   assert.deepEqual(seen(got), { 2026: ["Dracula: complete", "Emma: complete"] });
   assert.deepEqual(got.years.get("2026")[0], { title: "Dracula", author: "Bram Stoker", pages: 0, status: "complete" });
-  assert.equal(got.undated, 0);
+  assert.deepEqual(got.undated, []);
 });
 
 test("a loan without a return ended when its days were over", () => { // nobody could tell us whether Libby writes a line then, and an export of loans alone has none
@@ -62,19 +62,19 @@ test("dates also come as Excel writes them back, and as in other exports", () =>
 test("a book without a readable date is counted, once", () => {
   const got = sheet(line("Emma", "Jane Austen", "", "Returned"), line("Emma", "Jane Austen", "soon", "Borrowed", "21 days"), line("Dracula", "Bram Stoker", "", "Borrowed", "21 days"), line("Dracula", "Bram Stoker", "March 20, 2026 9:05", "Returned"));
   assert.deepEqual(seen(got), { 2026: ["Dracula: complete"] });
-  assert.equal(got.undated, 1);
+  assert.deepEqual(got.undated, [{ title: "Emma", author: "Jane Austen", pages: 0, status: "complete" }]);
 });
 
 test("lines without a date don't mix up the others", () => {
   const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October"], lines = months.flatMap((m, i) => [line(`Book ${i}`, "Somebody", `${m} 05, 2026 9:05`, "Returned"), line(`Lost ${i}`, "Somebody", "", "Returned")]);
   const got = sheet(...lines.toReversed()); // Libby writes the newest line first
   assert.deepEqual(seen(got), { 2026: months.map((_, i) => `Book ${i}: complete`) });
-  assert.equal(got.undated, 10);
+  assert.equal(got.undated.length, 10);
 });
 
 test("a month in another language is no January", () => {
   const got = sheet(line("Emma", "Jane Austen", "Mai 05, 2026 9:05", "Returned"));
-  assert.deepEqual([seen(got), got.undated], [{}, 1]);
+  assert.deepEqual([seen(got), got.undated.map((b) => b.title)], [{}, ["Emma"]]);
 });
 
 test("the data export says the same, and which loans were magazines", () => {

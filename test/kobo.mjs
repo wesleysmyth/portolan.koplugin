@@ -105,9 +105,16 @@ test("old firmware has fewer columns, and some files have no events", () => {
   assert.deepEqual(all(kobo([{ title: "Emma", words: [90000], last: "2026-02-01T12:00:00Z" }], { content: OLD_CONTENT, event: "" })), [{ year: "2026", title: "Emma", author: "A. Writer", pages: 300, status: "complete", read: 1 }]);
   assert.equal(all(kobo([{ title: "Emma", last: "2026-02-01T12:00:00Z" }], { content: OLD_CONTENT, event: "" }))[0].pages, 0, "no words either: the page gives it the usual size");
 });
-test("a finished book without any date is counted, not placed", () => {
+test("a finished book without any date is in no year, but it is not lost", () => {
   const { years, undated } = booksFromKobo(kobo([{ title: "Emma" }, { title: "Kim", last: "0000-00-00T00:00:00.000" }, { title: "Begun", status: 1, percent: 50 }]));
-  assert.equal(years.size, 0); assert.equal(undated, 2);
+  assert.equal(years.size, 0);
+  assert.deepEqual(undated, [{ title: "Emma", author: "A. Writer", pages: 0, status: "complete" }, { title: "Kim", author: "A. Writer", pages: 0, status: "complete" }]);
+});
+test("a book bought and copied is not offered again when one of the two has a date", () => {
+  const { years, undated } = booksFromKobo(kobo([{ title: "Emma" }, { title: "Emma", id: "bought", last: "2026-02-01T12:00:00Z" }, { title: "Kim" }, { title: "Kim", id: "bought-too" }]));
+  assert.deepEqual(years.get("2026").map((b) => b.title), ["Emma"]);
+  assert.deepEqual(undated.map((b) => b.title), ["Kim"]);
+  assert.deepEqual(booksFromKobo(kobo([{ title: "Emma" }, { title: "Emma", id: "bought", status: 1, percent: 50, last: "2026-02-01T12:00:00Z" }])).undated.map((b) => b.title), ["Emma"], "the other copy says only that it was begun");
 });
 test("the table with the owner's login stays closed", () => {
   const bytes = kobo([{ title: "Emma", last: "2026-02-01T12:00:00Z" }]), text = Buffer.from(bytes.buffer), size = new DataView(bytes.buffer).getUint16(16), page = Math.floor(text.indexOf("someone@example.org") / size);

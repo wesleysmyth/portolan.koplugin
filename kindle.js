@@ -66,7 +66,7 @@ function booksOf(sessions, finished = [], library = [], documents = []) {
   found.sort((a, b) => a.last - b.last);
   if (found.at(-1)?.book.status === "paused") found.at(-1).book.status = "reading";
   for (const { year, book } of found) { if (!years.has(year)) years.set(year, []); years.get(year).push(book); }
-  return { years, undated: 0 };
+  return { years, undated: [] };
 }
 
 // Both return { years: Map(year -> books in the order of reading), undated } like booksFrom in lists.js.

@@ -45,10 +45,15 @@
     <button type="button" id="connect" class="hardcover" hidden>Connect Hardcover</button>
     <input type="file" id="file" hidden>
     <p id="said" role="status">It can come from Goodreads, StoryGraph, Libby, a Kindle, a Kobo, Hardcover, BookWyrm, LibraryThing, Openreads or KOReader. Or change the list below, that is somebody who only reads classics.</p>
+    <details id="undated" hidden>
+      <summary></summary>
+      <p>The file has no date for these. Goodreads sometimes leaves it out. Press + to put a book into <select id="into" aria-label="The year for books without a date"></select></p>
+      <ul></ul>
+    </details>
     <details>
       <summary>Where do I get that file?</summary>
-      <p><b>Goodreads:</b> open <a href="https://www.goodreads.com/review/import" rel="noopener">Import and export</a> on a computer, choose <i>Export Library</i>, and download the file when it is ready.</p>
-      <p><b>StoryGraph:</b> open <a href="https://app.thestorygraph.com/user-export" rel="noopener">Export your data</a> and generate the export. It has no page counts, so all islands get the same size until you type them in.</p>
+      <p><b>Goodreads:</b> open <a href="https://www.goodreads.com/review/import" rel="noopener">Import and export</a> on a computer, choose <i>Export Library</i>, and download the file when it is ready (<a href="goodreads/">step by step</a>).</p>
+      <p><b>StoryGraph:</b> open <a href="https://app.thestorygraph.com/user-export" rel="noopener">Export your data</a> and generate the export. It has no page counts, so all islands get the same size until you type them in (<a href="storygraph/">step by step</a>).</p>
       <p><b>Libby:</b> tap <i>Shelf</i>, then <i>Timeline</i>, then <i>Actions</i> and <i>Export Timeline</i>, and choose <i>Spreadsheet</i>. That works on the phone, too. Libby knows what you borrowed, not what you finished, so take out the books you didn’t read. It has no page counts (<a href="libby/">step by step</a>).</p>
       <p><b>Kindle:</b> open <a href="https://www.amazon.com/hz/privacy-central/data-requests/preview.html" rel="noopener">Request your data</a> at Amazon, choose <i>Kindle</i>, and confirm it in the email you get. After some days Amazon sends a link to <code>Kindle.zip</code>. Open that file here as it is (<a href="kindle/">step by step</a>). It knows your real reading days, so the way through a book gets its tents. It has no page counts, so more hours make more land. The file also holds much else about your Kindle: this page opens only the tables about books, and nothing in it leaves your browser.</p>
       <p><b>Kobo:</b> connect it to a computer and open the file <code>KoboReader.sqlite</code> in its folder <code>.kobo</code>. The folder is hidden. In the window that asks for the file, a Mac shows it after <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>.</kbd>, and in Windows you can type <code>.kobo</code> as the file name (<a href="kobo/">step by step</a>). The Kobo knows your real reading days, so the way through a book gets its tents. The file also holds the login of your Kobo: this page doesn’t open that part, and nothing in the file leaves your browser.</p>
