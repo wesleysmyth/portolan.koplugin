@@ -8,7 +8,7 @@ Every book is an island. The more pages, the more land. You sail in, cross it da
 
 A portolan is a sea chart of the Middle Ages, drawn by hand from what sailors had seen themselves.
 
-**No KOReader? [Draw your chart in the browser](https://wesleysmyth.github.io/portolan.koplugin/)** from the export of Goodreads, StoryGraph, Hardcover, BookWyrm, LibraryThing or Openreads, or type your books. A Kobo works as it is: open its `KoboReader.sqlite` there, and the chart has your real reading days. A book gets the same island there and here.
+**No KOReader? [Draw your chart in the browser](https://wesleysmyth.github.io/portolan.koplugin/)** from the export of Goodreads, StoryGraph, Libby, Hardcover, BookWyrm, LibraryThing or Openreads, or type your books. A Kobo works as it is: open its `KoboReader.sqlite` there, and the chart has your real reading days. A book gets the same island there and here.
 
 **Want to see your own chart before you install anything?** Open `koreader/settings/statistics.sqlite3` from your e-reader on the same page. It is read in your browser and not sent anywhere.
 
