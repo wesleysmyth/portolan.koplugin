@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Kindle year in review 2026: how to see your own reading year</title>
+<meta name="description" content="Amazon keeps every reading session of your Kindle. How to get your whole reading history, and how to turn 2026 into an old sea chart. Free, and nothing is uploaded.">
+<link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/kindle/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/kindle/">
+<meta property="og:title" content="Your own Kindle year in review">
+<meta property="og:description" content="Amazon keeps every reading session of your Kindle. How to get your whole reading history, and how to turn 2026 into an old sea chart. Free, and nothing is uploaded.">
+<meta property="og:image" content="https://wesleysmyth.github.io/portolan.koplugin/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Your own Kindle year in review</h1>
+    <p>Amazon’s <i>Kindle Year in Reading</i> is about the books that everybody read. Your own year is in a file that Amazon sends you when you ask for it: every time you read, with the day and the minutes.</p>
+    <p>Here is how to get that file, and a page that draws it as an old sea chart.</p>
+  </header>
+
+  <figure id="chart">
+    <img id="paper" src="chart.webp" width="1080" height="1440" alt="A sea chart titled A chart of the books read in 2026: twelve islands named after classics, with small tents along dotted lines, a compass rose, a whale and a ship">
+    <figcaption>A made-up sample. Every book is an island, a small tent is a day of reading, a large one a week, and a cross means finished.</figcaption>
+  </figure>
+
+  <section id="open">
+    <h2>How to get your reading history</h2>
+    <ol>
+      <li>Open <a href="https://www.amazon.com/hz/privacy-central/data-requests/preview.html" rel="noopener">Request your data</a> at Amazon and sign in. Outside the United States, look for “Request your data” in the help of your own Amazon.</li>
+      <li>Choose <i>Kindle</i> and send the request.</li>
+      <li>Amazon sends an email. Press the link in it to confirm, otherwise nothing happens.</li>
+      <li>Wait for a second email with the download. Often it comes after a few days, but Amazon says that it can take up to 30. If you ask in January, all of last year is in it.</li>
+      <li>Open the file <code>Kindle.zip</code> in Portolan as it is. If a Mac has already unpacked it into a folder, right-click the folder and choose <i>Compress</i>.</li>
+    </ol>
+    <p><a class="main" href="../">Open Portolan</a></p>
+
+    <h2>What the chart knows</h2>
+    <p>It has your real reading days and hours. More hours make more land. A Kindle marks a book as finished when you reach its end, or when you do it yourself. Books that were open for less than ten minutes are left out.</p>
+    <p>It has no page counts, so an hour counts as fifty pages. You can type in the right number. What you read on paper or heard on Audible isn’t in it.</p>
+    <h2>Only the numbers, please</h2>
+    <p>The zip works without this page, too. Unpack it and open these two tables with any spreadsheet program:</p>
+    <ul>
+      <li><code>Kindle.reading-insights-sessions_with_adjustments.csv</code> has a line for every time you read: the title, when you began and stopped, and the length in milliseconds. 3,600,000 are an hour.</li>
+      <li><code>Kindle.UserUniqueTitlesCompleted.csv</code> has the finished books with their dates.</li>
+    </ul>
+    <p>The times are in UTC, so an evening in New York can stand under the next day.</p>
+    <h2>Is that safe?</h2>
+    <p>The zip holds much more than books, for example the serial numbers of your devices. Portolan opens only the tables about books. They are read in your browser and not sent anywhere. Don’t send the file to anybody, not to us either.</p>
+    <h2>Another reader?</h2>
+    <p>There is also a guide for <a href="../kobo/">Kobo</a> and one for <a href="../libby/">Libby</a>. <a href="../">Portolan</a> also reads Goodreads, StoryGraph, Hardcover, BookWyrm, LibraryThing, Openreads and KOReader, or you type your books.</p>
+    <p>Free and <a href="https://github.com/wesleysmyth/portolan.koplugin">open source</a>, made with Claude, which wrote most of the code. Not made by Amazon and not connected with it.</p>
+  </section>
+</main>
+</body>
+</html>

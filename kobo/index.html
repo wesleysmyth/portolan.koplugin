@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Kobo year in review 2026: how to see your own reading year</title>
+<meta name="description" content="Your Kobo remembers which books you finished and on which days you read. How to open that record, and how to turn 2026 into an old sea chart. Free, and nothing is uploaded.">
+<link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/kobo/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/kobo/">
+<meta property="og:title" content="Your own Kobo year in review">
+<meta property="og:description" content="Your Kobo remembers which books you finished and on which days you read. How to open that record, and how to turn 2026 into an old sea chart. Free, and nothing is uploaded.">
+<meta property="og:image" content="https://wesleysmyth.github.io/portolan.koplugin/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Your own Kobo year in review</h1>
+    <p>A Kobo writes down which books you finished and on which days you read. You can take that record along with a cable, and this page draws it as an old sea chart.</p>
+  </header>
+
+  <figure id="chart">
+    <img id="paper" src="chart.webp" width="1080" height="1440" alt="A sea chart titled A chart of the books read in 2026: ten islands named after classics, with small tents along dotted lines, a compass rose, a whale and a sea serpent">
+    <figcaption>A made-up sample. Every book is an island, a small tent is a day of reading, a large one a week, and a cross means finished.</figcaption>
+  </figure>
+
+  <section id="open">
+    <h2>How to open your reading record</h2>
+    <ol>
+      <li>Connect the Kobo to a computer and tap <i>Connect</i> on its screen.</li>
+      <li>Open Portolan and press <i>Open your list of books</i>.</li>
+      <li>Go to the Kobo and into its folder <code>.kobo</code>. The folder is hidden. A Mac shows it after <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>.</kbd>, and in Windows you can type <code>.kobo</code> as the file name and press Enter.</li>
+      <li>Choose the file <code>KoboReader.sqlite</code>.</li>
+    </ol>
+    <p><a class="main" href="../">Open Portolan</a></p>
+
+    <h2>What the chart knows</h2>
+    <p>It has the finished books, your real reading days, and how far you got in the others, if you read in them for at least ten minutes.</p>
+    <p>A Kobo counts words rather than pages. Where it has no page count, 300 words make a page.</p>
+    <h2>Is that safe?</h2>
+    <p>The same file also holds the login of your Kobo. Portolan doesn’t open that part, and the file is read in your browser and not sent anywhere. Don’t send it to anybody, not to us either.</p>
+    <p>Portolan only reads the file. Eject the Kobo before you pull the cable.</p>
+    <h2>On the Kobo itself</h2>
+    <p>If you use KOReader on your Kobo, there is <a href="https://github.com/wesleysmyth/portolan.koplugin">a plugin</a> that draws the chart there, also as the sleep screen.</p>
+    <h2>Another reader?</h2>
+    <p>There is also a guide for <a href="../kindle/">Kindle</a> and one for <a href="../libby/">Libby</a>. <a href="../">Portolan</a> also reads Goodreads, StoryGraph, Hardcover, BookWyrm, LibraryThing, Openreads and KOReader, or you type your books.</p>
+    <p>Free and <a href="https://github.com/wesleysmyth/portolan.koplugin">open source</a>, made with Claude, which wrote most of the code. Not made by Rakuten Kobo and not connected with it.</p>
+  </section>
+</main>
+</body>
+</html>
