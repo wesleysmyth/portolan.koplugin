@@ -31,13 +31,13 @@ There is one chart for each year, and a second sheet when a year has many books.
 
 The islands lie in the order in which you read the books. If you'd rather see them by author, switch on **Keep an author's books together** in the menu: then books by the same author are neighbours, and among them the books of a series. The book you read last still comes last.
 
-**Draw the route from book to book** adds a dotted line over the sea, from the cross or flag in one book to the landing place of the next, in the order of reading.
+**Draw the route from book to book** adds a dotted line over the sea from each book to the next, in the order of reading. Such a chart takes longer to draw.
 
 **Draw a symbol for each book's genre** puts one of these beside or below the name. Tap an island to read what its symbol means.
 
 ![Twenty small ink drawings with their genres: a stiletto for crime, a planet for science fiction, a tower for fantasy, a bat for horror, a heart for romance, an anchor for adventure, an hourglass for history, crossed sabres for war, a balloon for travel, a horseshoe for westerns, a kite for children's books, a jester's cap for humour, a lyre for poetry, a quill for lives, a palette for art, a leaf for nature, a flask for science, a cogwheel for technology, a candle for philosophy and scales for society](docs/genres.png)
 
-The genre comes from the keywords in the book's file, in English, German, French, Spanish or Italian. There is no symbol if no keyword fits, if the book is no longer on the device or in KOReader's history, or if there is no room near its name. If a symbol is wrong or missing, tell KOReader: hold the book in the file browser, choose *Book information*, hold the line *Keywords*, tap *Set custom* and write what you like, for example *Fantasy*.
+The genre comes from the keywords in the book's file, in English, German, French, Spanish or Italian. There is no symbol if no keyword fits, if the book is no longer on the device or in KOReader's history, or if there is no room near its name. If a symbol is wrong or missing, tell KOReader: hold the book in the file browser, choose *Book information*, hold the line *Keywords*, tap *Set custom*, replace the text with the genre, for example *Fantasy*, and tap *Save*.
 
 ## Install
 
