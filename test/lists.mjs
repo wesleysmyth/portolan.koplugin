@@ -185,6 +185,11 @@ test("a link with symbols says so and carries each book's kind by its place in a
   const every = Object.keys(KINDS).map((kind) => ({ title: kind, author: "", pages: 1, status: "complete", kind }));
   assert.deepEqual((await unpack(await pack("2026", every, true, true, true))).books, every);
 });
+test("the places of the kinds never change, because links that people have sent depend on them", async () => {
+  const places = ["crime", "space", "magic", "horror", "love", "adventure", "history", "war", "travel", "western", "children", "humour", "poetry", "lives", "art", "nature", "science", "technology", "thought", "society"];
+  const chart = await unpack(await linkOf([["2026", null, 0, 0, 1], ...places.map((_, i) => ["Book " + i, "", 1, 0, null, null, i])]));
+  assert.deepEqual(chart.books.map((b) => b.kind), places);
+});
 test("a link without symbols is what it always was, and old links still open", async () => {
   const books = [{ title: "Dune", author: "Herbert", pages: 600, status: "complete", kind: "space", on: [20260102], read: 1 }];
   assert.equal(await bytesOf(await pack("2026", books)), '[["2026",1],["Dune","Herbert",600,0,1,1]]');
