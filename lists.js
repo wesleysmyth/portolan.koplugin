@@ -61,7 +61,7 @@ export function booksFrom(text, thisYear) {
     if (!status) continue;
     const author = names[at.author] === "primary author" ? get(row, "author").replace(/^([^,]+), (.+)$/, "$2 $1") : get(row, "author"); // LibraryThing turns them round
     const lines = (key) => get(row, key).replace(/,|\|{5}/g, "\n"); // each genre, shelf or tag is one keyword. Openreads puts five bars between them
-    const kind = kindOf(lines("genres")) || kindOf(lines("shelves")) || kindOf(get(row, "subjects").replaceAll("|", "\n").replaceAll(" > ", " -- ")); // LibraryThing's headings from libraries have commas in them
+    const kind = kindOf(lines("genres"), lines("shelves"), get(row, "subjects").replaceAll("|", "\n").replaceAll(" > ", " -- ")); // LibraryThing's headings from libraries have commas in them
     const book = { title, author: firstOf(author), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, ...(kind && { kind }) };
     if (status === "reading" || date) found.push({ ...book, date: status === "reading" ? thisYear * 10000 + 9999 : date }); else undated.push({ ...book, date: dateOf(get(row, "added")) });
   }

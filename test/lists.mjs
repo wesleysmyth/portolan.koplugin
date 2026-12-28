@@ -172,6 +172,8 @@ test("a book gets its kind from the reader's shelves or tags, and none if they d
 test("a column with genres tells most, then the reader's own tags, and what a library says only fills the gaps", () => {
   const read = (head, ...rows) => booksFrom(`${head}\n${rows.join("\n")}\n`, 2026).years.get("2026").map((b) => b.kind || null);
   assert.deepEqual(read("Title,Date Finished,Genres,Moods,Tags", 'A,2026-01-01,"Fantasy, Young Adult",dark,horror', "B,2026-01-02,,,horror", "C,2026-01-03,,adventurous,"), ["magic", "horror", null], "Hardcover. A mood is no genre");
+  assert.deepEqual(read("Title,Date Finished,Genres,Tags", "A,2026-01-01,Young Adult,fantasy", "B,2026-01-02,Young Adult,favorites"), ["magic", "children"], "who a book is for only counts when no column tells what it is");
+  assert.deepEqual(read("Title\tDate Read\tTags\tSubjects", "A\t[2026-01-01]\tnovel\tPsychology"), [null], "a novel in one column is a novel in all of them");
   assert.deepEqual(read("Book,Genre,Finished", "A,Mystery/Thriller,2026-01-01", "B,Literary,2026-01-02"), ["crime", null], "a table of one's own");
   assert.deepEqual(read("Title\tDate Read\tTags\tSubjects", "A\t[2026-01-01]\tKindle\tFlorida > Fiction|Science fiction|science fiction", "B\t[2026-01-02]\tromance, Kindle\tDetective and mystery stories, English|Murder > Fiction",
     "C\t[2026-01-03]\t\tAndersen, H. C. (Hans Christian), 1805-1875 > Travel", "D\t[2026-01-04]\t\tDetective and mystery stories, English", "E\t[2026-01-05]\t\tChurch, Frederick Edwin, 1826-1900"), ["space", "love", "travel", "crime", null], "LibraryThing");

@@ -16,17 +16,16 @@ const SERIOUS = true; // in a novel such a keyword names what somebody in it doe
 // The first rows are for headings that say themselves what a book is, whatever follows them, for shelves that tell more about the reader than about the book ("not-romance", "on-my-computer"), and for what goes to another kind in a novel.
 // The short ones like "det " are the codes of FB2 books. After the English words come German, French, Spanish and Italian ones, all without accents.
 const ROWS = [
-  ["poetry", "| no plays "], // the Japanese ones
   [null, "history and criticism", "literary criticism", "in literature ", "science fiction fantasy", "science fiction and fantasy", "sci fi fantasy", "sci fi and fantasy", "fantasy sci", "fantasy and sci", "scifi fantasy", "fantasy scifi", "magic realism", "magical realism", "romance language", "language arts", "martial arts ", "juvenile delinquen", "electronic book", "love it ", "love this ", "i love ",
     "family drama", "drama familiar", "psychological drama", "culture war", "tug of war", "human nature", "naturaleza humana", "love of nature", "amor propio", "art of happiness", "art of living", "arte de vivir", "art de vivre",
-    "| no ", "| not ", "| zero ", "| without ", "t love ", "| did not ", "| hated ", "| non romance", "| non fantasy", "| anti romance", "romance subplot", "romance free", "love to ", "love the ", "love love ", "love hate ", "still love ", "self love ", "amor towles", "great chemistry", "lyrical prose", "treasured ",
-    "pirated ", "on my computer", "on computer |", "| electronic |", "own electronic", "comp title", "comp lit", "battle of the books", "nature vs", "nature and nurture", "while travel"],
+    "| not ", "no romance", "no love ", "no fantasy", "no magic ", "no horror", "no chemistry", "zero romance", "without romance", "t love ", "| did not ", "| hated ", "| non romance", "| non fantasy", "| anti romance", "romance subplot", "romance free", "love to ", "love the ", "love love ", "love hate ", "still love ", "self love ", "amor towles", "great chemistry", "lyrical prose", "treasured ",
+    "pirated ", "on my computer", "on computer |", "| electronic |", "own electronic", "comp title", "comp lit", "battle of the books", "spider verse", "marvel verse", "grisha verse", "nature vs", "nature and nurture", "while travel"],
   ["war", "wars conflicts", "war crimes "],
   ["society", SERIOUS, "trade war"],
   ["lives", SERIOUS, "| biography autobiography"],
   ["thought", SERIOUS, "body mind spirit"],
   ["science", SERIOUS, "outer space", "space science", "space explor", "space flight"],
-  ["poetry", "poetry", "poem", "ballads ", "sonnet", "| verse ", "in verse ", "free verse ", "college verse ", "occasional verse ", "society verse ", "and verse ", "child verse ", "songs ", "plays ", "tragedies", "| operas ", "lyri", "gedicht", "poesi"],
+  ["poetry", "poetry", "poem", "ballads ", "sonnet", "verse ", "nonsense verse", "songs ", "plays ", "tragedies", "| operas ", "lyri", "gedicht", "poesi"],
   ["poetry", SERIOUS, "drama", "theater", "theatre", "music ", "| opera ", "operetta", "commedia ", "musik ", "teatro", "musique ", "musica "],
   ["love", "romance ", "love ", "courtship", "mate selection", "romantic ", "rom com ", "rom coms ", "romcom",
     "liebe ", "liebes", "amour ", "romantica ", "romantico ", "amor ", "amore "],
@@ -41,7 +40,7 @@ const ROWS = [
     "krimi", "-krimi ", "policier", "espionnage", "policia", "intriga ", "novela negra", "giallo ", "gialli ", "polizies"],
   ["war", "war ", "wars ", "wwi ", "wwii ", "ww1 ", "ww2 ", "warfare", "militar", "expeditionary force", "soldier", "battle", "naval ", "krieg", "guerre ", "guerres ", "guerra ", "guerras ", "belic"],
   ["adventure", "adventure", "sea stories", "pirate", "treasure", "shipwreck", "castaway", "voyages imaginary", "adv ", "abenteuer", "aventur", "avventur"],
-  ["travel", "travel", "voyage", "explorat", "explorac", "explorer", "expedition", "guidebook", "tourism", "reise", "viaje", "viaggi"],
+  ["travel", "travel", "voyage", "explorat", "explorac", "explorer", "explorad", "expedition", "guidebook", "tourism", "reise", "viaje", "viaggi"],
   ["humour", "humor", "humour", "satire", "wit and", "jokes ", "funny ", "parod", "comedy ", "comedies ", "satira ", "umoris"],
   ["children", "children s ", "childrens ", "| children |", "| children fiction ", "fiction children ", "for children ", "| kids |", "kids books ", "middle grade ", "| ya |", "ya fiction ", "juvenil", "young adult", "picture book", "nursery", "child tale", "child prose", "child verse", "child adv", "kinder", "jugendbuch", "jugendliteratur", "jugendroman", "enfant", "jeunesse", "infantil", "bambini ", "ragazzi "],
   ["nature", "nature ", "natural history", "animals ", "birds ", "plants ", "garden", "botan", "zoolog", "ecolog", "trees ", "insects ", "dogs ", "cats ", "horses ", "wildlife",
@@ -89,14 +88,15 @@ function kindOfOne(tag, isFiction) {
   return null;
 }
 
-// keywords: one in each line. One vote for each. Among equals the one named first wins: publishers and libraries begin with what matters most.
-// That a book is for children only counts if nothing else is known, because it doesn't tell what kind of book it is.
-// Returns null if no keyword tells: no symbol is better than a guessed one.
-export function kindOf(keywords) {
+function tagsOf(keywords) {
   let tags = (String(keywords ?? "").match(/[^\n;]+/g) || []).map(withoutPerson);
   if (tags.length === 1 && /,[^]*,/.test(tags[0])) tags = tags[0].match(/[^,]+/g); // a PDF has them all in one line
-  tags = tags.map(plain);
-  const isFiction = tags.some((tag) => finds(tag, FICTION, 0)), votes = new Map(); // a Map keeps the order in which the kinds were named
+  return tags.map(plain);
+}
+
+// One vote for each keyword. Among equals the one named first wins: publishers and libraries begin with what matters most.
+function mostVoted(tags, isFiction) {
+  const votes = new Map(); // keeps the order in which the kinds were named
   for (const tag of tags) {
     const kind = kindOfOne(tag, isFiction);
     if (kind) votes.set(kind, (votes.get(kind) || 0) + 1);
@@ -105,4 +105,12 @@ export function kindOf(keywords) {
   let best = null;
   for (const [kind, n] of votes) if (best === null || n > votes.get(best)) best = kind;
   return best;
+}
+
+// sources: keywords, one in each line, from one or more places. The first place that tells wins, but a novel in one of them is a novel in all.
+// That a book is for children only counts if nothing else is known, because it doesn't tell what kind of book it is.
+// Returns null if no keyword tells: no symbol is better than a guessed one.
+export function kindOf(...sources) {
+  const lists = sources.map(tagsOf), isFiction = lists.flat().some((tag) => finds(tag, FICTION, 0)), told = lists.map((tags) => mostVoted(tags, isFiction)).filter(Boolean);
+  return told.find((kind) => kind !== "children") || told[0] || null;
 }
