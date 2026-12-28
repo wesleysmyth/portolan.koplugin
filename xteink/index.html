@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Xteink X4 and X3 sleep screen from the books you read (CrossPoint)</title>
+<meta name="description" content="Turn your reading year into an old sea chart and use it as the sleep screen of an Xteink X4 or X3 with CrossPoint. Reads CrossPoint’s own reading history, too. Free, and nothing is uploaded.">
+<link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/xteink/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/xteink/">
+<meta property="og:title" content="A sleep screen from the books you read">
+<meta property="og:description" content="Turn your reading year into an old sea chart and use it as the sleep screen of an Xteink X4 or X3 with CrossPoint. Reads CrossPoint’s own reading history, too. Free, and nothing is uploaded.">
+<meta property="og:image" content="https://wesleysmyth.github.io/portolan.koplugin/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>A sleep screen from the books you read</h1>
+    <p>For the Xteink X4 and X3 with <a href="https://crosspointreader.com" rel="noopener">CrossPoint</a>. Your reading year becomes an old sea chart, with an island for every book, in the four greys that the screen can show.</p>
+  </header>
+
+  <figure id="chart">
+    <img id="paper" src="sleep.png" width="480" height="800" alt="A black and white sea chart titled A chart of the books read in 2026: fifteen islands named after classics, with small tents along dotted lines, a compass rose, a whale, a sea serpent and a ship">
+    <figcaption>A made-up sample, point for point the file that an X4 gets. Every book is an island, a small tent is a day of reading, a large one a week, and a cross means finished.</figcaption>
+  </figure>
+
+  <section id="open">
+    <h2>How to get it on the reader</h2>
+    <ol>
+      <li>Open Portolan and press <i>Open your list of books</i>. It reads what Goodreads, StoryGraph, Kindle, Kobo, Libby and others give you, and also the history of the Xteink itself (see below). Or type your books.</li>
+      <li>Under <i>Size</i> choose <i>Xteink X4</i> or <i>Xteink X3</i>. The X4 Pro and the X4 Classic have the same screen size as the X4. The night paper gives white lines on black.</li>
+      <li>Press <i>Save the picture</i>. The file has to be called exactly <code>sleep.bmp</code>, so rename it if your browser made <code>sleep (1).bmp</code> of it.</li>
+      <li>Copy it to the top folder of the SD card. You can leave the card in: open <i>File Transfer</i> on the reader, join your Wi-Fi, open the address that it shows, and upload the file in the file manager. It doesn’t replace an older <code>sleep.bmp</code>, so rename or delete that one first.</li>
+      <li>On the reader open <i>Settings</i>, <i>Display</i>, <i>Sleep Screen</i> and choose <i>Custom</i>.</li>
+    </ol>
+    <p>If you keep several pictures in the folder <code>.sleep</code>, put this one there under any name that ends in <code>.bmp</code>. A <code>sleep.bmp</code> in the top folder always goes first.</p>
+    <p><a class="main" href="../">Open Portolan</a></p>
+
+    <h2>Let the reader say what you read</h2>
+    <p>Since version 2.1.0 of December 2026, CrossPoint keeps a history of your reading: the book, the time, how long and how far. Portolan draws your books and reading days from it.</p>
+    <ol>
+      <li>Open <i>File Transfer</i> on the reader and join your Wi-Fi.</li>
+      <li>On a phone or computer in the same Wi-Fi open <code>http://crosspoint.local/download?path=/.crosspoint/reading_sessions.jsonl</code> and save the file. If that address isn’t found, write the number that the reader shows in place of <code>crosspoint.local</code>. <i>Item not found</i> means that nothing was written down yet.</li>
+      <li>In Portolan press <i>Open your list of books</i> and choose the file.</li>
+    </ol>
+    <p>With the SD card in a computer, the file is in the folder <code>.crosspoint</code>. A Mac hides this folder and shows it after <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>.</kbd></p>
+    <p>For this the reader has to know the time, so join a Wi-Fi with it now and then. The first X4 has no clock that runs on while it sleeps. Between two times in a Wi-Fi its clock falls behind, and several evenings can end up on one day. The books, their order and how far you got are still right. The X3, the X4 Pro and the X4 Classic have a clock of their own.</p>
+    <p>The history begins with 2.1.0, so for 2026 it knows only the last two weeks. For the whole year take the list from your book site. The chart of 2027 can come from the reader.</p>
+
+    <h2>What the chart knows</h2>
+    <p>CrossPoint gives no page counts, so the size of a book is a guess: 50 pages for each of your hours, and more where you read only a part of it. A book counts as finished when you got past nine tenths of it. The history doesn’t name the authors either. Portolan takes them from file names that are made of title and author, like <code>Dracula - Bram Stoker.epub</code>. You can change all of it in the list.</p>
+    <h2>Is that safe?</h2>
+    <p>The history lists the titles, the file names and the times of what you read. It is read in your browser and not sent anywhere. Portolan writes nothing to your reader, you copy the picture yourself.</p>
+    <h2>Not yet seen on a real one</h2>
+    <p>We have no such reader. We opened the pictures with the code that CrossPoint 2.1.0 itself uses for them, and every point was right. But nobody has told us yet how they look on the glass, so <a href="https://github.com/wesleysmyth/portolan.koplugin/issues">please do</a>. We haven’t tried them with Xteink’s own system.</p>
+    <h2>Another reader?</h2>
+    <p>There are also guides for <a href="../goodreads/">Goodreads</a>, <a href="../storygraph/">StoryGraph</a>, <a href="../kindle/">Kindle</a>, <a href="../kobo/">Kobo</a> and <a href="../libby/">Libby</a>. <a href="../">Portolan</a> also reads Hardcover, BookWyrm, LibraryThing, Openreads and KOReader, or you type your books.</p>
+    <p>Free and <a href="https://github.com/wesleysmyth/portolan.koplugin">open source</a>, made with Claude, which wrote most of the code. Not made by Xteink or the CrossPoint project and not connected with them.</p>
+  </section>
+</main>
+</body>
+</html>

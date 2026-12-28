@@ -1,3 +1,5 @@
+import { bmpOf } from "./bmp.js";
+import { booksFromCrossPoint } from "./crosspoint.js";
 import { isDatabase } from "./database.js";
 import { arrive, leave } from "./hardcover.js";
 import { booksFromKindle, booksFromSessions } from "./kindle.js";
@@ -18,23 +20,25 @@ const CLASSICS = { year: "2026", books: [["Dracula", "Bram Stoker", 418], ["The 
   ["Moby-Dick", "Herman Melville", 720, "reading"]].map(([title, author, pages, status = "complete"]) => ({ title, author, pages, status })) };
 const own = Math.round(Math.min(screen.width, screen.height) * devicePixelRatio), tall = Math.round(Math.max(screen.width, screen.height) * devicePixelRatio);
 const phone = matchMedia("(pointer: coarse)").matches && tall / own > 1.6 && own >= 700;
-const SIZES = { portrait: ["Portrait, 3:4", 1680, 2240], square: ["Square", 1800, 1800], phone: phone ? ["This phone’s wallpaper", own, tall] : ["Phone wallpaper", 1170, 2532], desktop: ["Desktop wallpaper", 2560, 1440], print: ["A4 for printing", 2480, 3508], reader: ["E-reader", 1264, 1680] };
+const SIZES = { portrait: ["Portrait, 3:4", 1680, 2240], square: ["Square", 1800, 1800], phone: phone ? ["This phone’s wallpaper", own, tall] : ["Phone wallpaper", 1170, 2532], desktop: ["Desktop wallpaper", 2560, 1440], print: ["A4 for printing", 2480, 3508], reader: ["E-reader", 1264, 1680],
+  x4: ["Xteink X4 (CrossPoint)", 480, 800, true], x3: ["Xteink X3 (CrossPoint)", 528, 792, true] }; // true: a sleep picture for a panel with four greys
 
 let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false, days = null, undated = []; // days: only from a link; undated: books that wait for a year
 
 // ---- the chart ----
-let turn = 0, ready = null; // the picture as a file: Safari only shares what is there when the button is pressed
+let turn = 0, made = {}; // for what the picture on the screen was painted
+let ready = null; // the picture as a file: Safari only shares what is there when the button is pressed
 async function redraw() {
   const mine = ++turn, list = books.filter((b) => b.title.trim());
   $("save").disabled = $("link").disabled = $("share").disabled = !list.length; $("paper").classList.toggle("old", !list.length);
   if (!list.length) { $("done").textContent = "The first book makes the first island."; return; }
   $("wait").hidden = false;
-  const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null, together: $("together").checked }, [, w, h] = SIZES[size];
+  const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null, together: $("together").checked }, [, w, h, panel = false] = SIZES[size], on = paper;
   await fontsFor(chosen);
   await new Promise((go) => setTimeout(go, 30)); // lets the browser show that something happens
   if (mine !== turn) return;
   let shown = 0, trouble = "";
-  try { shown = paint($("paper"), chosen, w, h, paper, $("credit").checked); } catch (e) { trouble = e.message; }
+  try { shown = paint($("paper"), chosen, w, h, on, $("credit").checked, panel); made = { panel, night: on === "night" }; } catch (e) { trouble = e.message; }
   $("wait").hidden = true;
   ready = null;
   if (!trouble && !$("share").hidden) prepare().catch(() => {});
@@ -121,8 +125,9 @@ async function openFile(file) {
     else if (isDatabase(bytes)) take(booksFromStatistics(bytes), "in these statistics", " Each tent is a day or a week of reading. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list.", "No book in these statistics was open for ten minutes yet.");
     else if (isZip(bytes)) take(await booksFromKindle(bytes), "in this Kindle history", FROM_KINDLE, NOTHING_ON_KINDLE);
     else {
-      const text = textOf(bytes), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text);
-      if (sessions) take(sessions, "in this table", FROM_KINDLE + " This table alone doesn’t say who wrote a book and whether you finished it, so all count as finished. The whole Kindle.zip knows both.", NOTHING_ON_KINDLE);
+      const text = textOf(bytes), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text), history = booksFromCrossPoint(text, Date.now() / 1000);
+      if (history) take(history, "in this history", " Each tent is a day or a week of reading. CrossPoint gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. A book counts as finished when you got past nine tenths of it. If that is wrong, change it in the list.", "No book in this history has ten minutes of reading yet.");
+      else if (sessions) take(sessions, "in this table", FROM_KINDLE + " This table alone doesn’t say who wrote a book and whether you finished it, so all count as finished. The whole Kindle.zip knows both.", NOTHING_ON_KINDLE);
       else if (loans) take(loans, "in this timeline", " Libby knows what you borrowed, not what you finished, so take out what you didn’t read. It has no page counts, so all islands get the same size until you type them in.", "There is no loan in this Libby timeline. If you had filtered it, export it again without the filter.");
       else take(booksFrom(text, new Date().getFullYear()), "in this file");
     }
@@ -164,17 +169,19 @@ $("own").addEventListener("click", () => { history.replaceState(null, "", locati
 
 // ---- taking it along ----
 const picture = () => new Promise((good, bad) => {
+  const canvas = $("paper"), { width: w, height: h } = canvas, called = name(), file = (what, type) => good(new File([what], called, { type })); // the name of now: packing takes a moment
   if (!readable()) bad(new Error("To protect you, this browser hides the picture from the page, so the file would be blank. Allow it with the small icon next to the address and press the button again, or take a screenshot."));
-  else $("paper").toBlob((b) => (b ? good(b) : bad(new Error("This browser couldn’t make a file of the picture. Take a screenshot instead."))), "image/png");
+  else if (made.panel) file(bmpOf(canvas.getContext("2d").getImageData(0, 0, w, h).data, w, h, made.night), "image/bmp");
+  else canvas.toBlob((b) => (b ? file(b, "image/png") : bad(new Error("This browser couldn’t make a file of the picture. Take a screenshot instead."))), "image/png");
 });
-const prepare = (mine = turn) => picture().then((b) => { if (mine === turn) ready = new File([b], name(), { type: "image/png" }); });
-const name = () => `books-${(year.trim() || "chart").replace(/[^\p{L}\p{N}]+/gu, "-")}.png`;
+const prepare = (mine = turn) => picture().then((file) => { if (mine === turn) ready = file; });
+const name = () => made.panel ? "sleep.bmp" : `books-${(year.trim() || "chart").replace(/[^\p{L}\p{N}]+/gu, "-")}.png`;
 $("save").addEventListener("click", async () => {
   let file = ready;
   try { file ??= await picture(); } catch (e) { $("done").textContent = e.message; return; }
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: name() });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  $("done").innerHTML = 'Saved. Portolan is open source, <a href="https://github.com/wesleysmyth/portolan.koplugin">the code is on GitHub</a>.';
+  $("done").innerHTML = (file.name === "sleep.bmp" ? "Saved. Copy <code>sleep.bmp</code> to the top folder of the SD card, and on the reader choose <i>Custom</i> under Settings, Display, Sleep Screen." : "Saved.") + ' Portolan is open source, <a href="https://github.com/wesleysmyth/portolan.koplugin">the code is on GitHub</a>.';
 });
 if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] })) {
   $("share").hidden = false;

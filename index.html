@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src https://api.hardcover.app; form-action 'none'; base-uri 'none'">
 <title>Portolan: your reading year as an old sea chart</title>
-<meta name="description" content="Turn the books you read this year into an old sea chart, each book an island. Free, no account. Your list stays in your browser. Reads your Kindle, Kobo, KOReader, and the exports of Goodreads, StoryGraph, Libby, Hardcover, BookWyrm, LibraryThing and Openreads.">
+<meta name="description" content="Turn the books you read this year into an old sea chart, each book an island. Free, no account. Your list stays in your browser. Reads your Kindle, Kobo, KOReader, CrossPoint, and the exports of Goodreads, StoryGraph, Libby, Hardcover, BookWyrm, LibraryThing and Openreads.">
 <link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/">
@@ -44,7 +44,7 @@
     <button type="button" id="pick" class="main">Open your list of books</button>
     <button type="button" id="connect" class="hardcover" hidden>Connect Hardcover</button>
     <input type="file" id="file" hidden>
-    <p id="said" role="status">It can come from Goodreads, StoryGraph, Libby, a Kindle, a Kobo, Hardcover, BookWyrm, LibraryThing, Openreads or KOReader. Or change the list below, that is somebody who only reads classics.</p>
+    <p id="said" role="status">It can come from Goodreads, StoryGraph, Libby, a Kindle, a Kobo, Hardcover, BookWyrm, LibraryThing, Openreads, KOReader or CrossPoint. Or change the list below, that is somebody who only reads classics.</p>
     <details id="undated" hidden>
       <summary></summary>
       <p>The file has no date for these. Goodreads sometimes leaves it out. Press + to put a book into <select id="into" aria-label="The year for books without a date"></select></p>
@@ -62,6 +62,7 @@
       <p><b>LibraryThing:</b> open <a href="https://www.librarything.com/export.php" rel="noopener">Import/Export</a> and take the tab-delimited text.</p>
       <p><b>Openreads:</b> open <i>Backup and restore</i> in the settings and choose <i>Export books as a CSV file</i>.</p>
       <p><b>KOReader:</b> copy <code>statistics.sqlite3</code> from the folder <code>koreader/settings</code> on your e-reader (on a Kobo <code>.adds/koreader/settings</code>, which is hidden). It knows your real reading days, so the way through a book gets its tents.</p>
+      <p><b>Xteink with CrossPoint:</b> since version 2.1.0 of December 2026 it keeps a history of your reading, the file <code>reading_sessions.jsonl</code> in the folder <code>.crosspoint</code> on the SD card. A Mac hides that folder. You can also get it through the reader’s <i>File Transfer</i> (<a href="xteink/">step by step</a>). It has no page counts, so more hours make more land.</p>
       <p>Any other CSV file works too if it has a column with titles and one with the days of finishing, written like 2026-03-02. The file is read in your browser and is not sent anywhere.</p>
     </details>
   </section>
@@ -103,6 +104,7 @@
     </dl>
     <h2>On your e-reader</h2>
     <p>Portolan began as a plugin for <a href="https://koreader.rocks" rel="noopener">KOReader</a>, the free reading app for Kobo, Kindle, PocketBook and Android. There it draws the chart from your real reading days, with a tent for every day on the way, and shows it while the device sleeps. To see yours first, open <code>statistics.sqlite3</code> on this page. A Kobo without KOReader works here too, with its <code>KoboReader.sqlite</code>. <a href="https://github.com/wesleysmyth/portolan.koplugin#install">Install the plugin</a>.</p>
+    <p>An Xteink X4 or X3 with <a href="https://crosspointreader.com" rel="noopener">CrossPoint</a> can show the chart while it sleeps. Choose its size above and save the picture (<a href="xteink/">step by step</a>).</p>
     <h2>Good to know</h2>
     <p>There is no account, no tracking and no server that sees your books. Your list is kept in this browser. A link to a chart carries the list inside the link itself, so whoever has the link can read it. From KOReader it carries how many days you read, not which ones.<span class="hardcover" hidden> If you connect Hardcover, your browser asks Hardcover for your list directly. It may only read, and it gives the key back right after.</span></p>
     <p>Free and open source: <a href="https://github.com/wesleysmyth/portolan.koplugin">the plugin</a>, <a href="https://github.com/wesleysmyth/portolan.koplugin/tree/gh-pages">this page</a>. Made with Claude, which wrote most of the code. A portolan is a sea chart of the Middle Ages, drawn from what sailors had seen themselves.</p>

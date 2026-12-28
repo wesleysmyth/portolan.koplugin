@@ -6,6 +6,7 @@ const ADDRESS = "wesleysmyth.github.io/portolan.koplugin";
 export const PAPERS = { // name, paper, ink, the year on the title plate
   parchment: ["Parchment", [243, 231, 203], [44, 29, 18], "#9d2c1f"], white: ["White", [255, 255, 255], [0, 0, 0], "#000"], night: ["Night", [18, 32, 45], [236, 225, 196], "#e39a7f"],
 };
+const BLACK = ["Black", [0, 0, 0], [255, 255, 255], "#fff"], LEAST_STRIP = 14;
 const font = (px, style) => `italic ${style === "title" ? 700 : 400} ${px}px Chart, "Noto Serif CJK SC", Georgia, serif`;
 const widths = new Map(), ruler = document.createElement("canvas").getContext("2d");
 function measure(text, px, style) { // letters grow evenly, so one measurement does for all sizes
@@ -26,9 +27,9 @@ export function readable() {
   return ctx.getImageData(0, 0, 16, 1).data.every((v, i) => i % 4 < 3 || v > 127 === i < 32); // the left half is painted, the right half is empty
 }
 
-// Returns how many books, counted from the last, had room.
-export function paint(canvas, { year, books, days = null, together = false }, w, h, paper, credit) {
-  const strip = credit ? Math.round(Math.sqrt(w * h) * 0.0165) : 0, shown = books.slice(-mostBooks(w, h)), [, back, front, red] = PAPERS[paper];
+// panel: the picture is for a small screen without colours. Returns how many books, counted from the last, had room.
+export function paint(canvas, { year, books, days = null, together = false }, w, h, paper, credit, panel = false) {
+  const strip = credit ? Math.max(LEAST_STRIP, Math.round(Math.sqrt(w * h) * 0.0165)) : 0, shown = books.slice(-mostBooks(w, h)), [, back, front, red] = !panel ? PAPERS[paper] : paper === "night" ? BLACK : PAPERS.white;
   const map = draw(sheetOf(year, shown, shown.length === books.length ? days : null, together), w, h - strip, measure);
   const picture = new ImageData(w, h - strip), to = new Uint32Array(picture.data.buffer), tones = new Uint32Array(256), bytes = new Uint8Array(tones.buffer);
   for (let v = 0; v < 256; v++) { for (let c = 0; c < 3; c++) bytes[v * 4 + c] = front[c] + (back[c] - front[c]) * v / 255; bytes[v * 4 + 3] = 255; }

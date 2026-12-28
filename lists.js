@@ -20,6 +20,7 @@ export function parseCsv(text) {
 // Most sites write UTF-8. A list that was saved again in Excel has the older Windows letters, or UTF-16.
 export function textOf(bytes) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 123) return new TextDecoder().decode(bytes); // "{": such files are always UTF-8, even with a broken letter in them
   try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return new TextDecoder("windows-1252").decode(bytes); }
 }
 
