@@ -168,6 +168,13 @@ T.test("what shops and readers write", function()
         { "Battlestar Galactica", "space" }, { "Battles", "war" }, { "Culture wars", nil }, { "Tug of war", nil }, { "Trade war", "society" }, { "Wirtschaftskrimi", "crime" }, { "Psychothriller", "crime" } }
 end)
 
+T.test("the shelves that readers make for themselves", function()
+    each{ { "love-it", nil }, { "books-i-love", nil }, { "love", "love" }, { "rom-com", "love" }, { "historical-romance", "love" }, { "romantasy", "magic" }, { "fairytales", "magic" }, { "fae", "magic" }, { "sci-fi-fantasy", nil }, { "fantasy-sci-fi", nil }, { "sci-fi-and-fantasy", nil },
+        { "Science Fiction and Fantasy", nil }, { "sci-fi-fantasy\nspace-opera", "space" }, { "wwii", "war" }, { "ww2-fiction", "war" }, { "WWI", "war" }, { "whodunit", "crime" }, { "cozy-mystery", "crime" }, { "true-crime", "crime" }, { "funny", "humour" }, { "kids", "children" },
+        { "middle-grade", "children" }, { "ya", "children" }, { "ya-fantasy", "magic" }, { "ya leído", nil }, { "to-read\nfavorites\nowned\n2026-reads\nbook-club\nkindle\naudiobooks\nclassics\nliterary-fiction\nshort-stories\ngraphic-novels", nil },
+        { "non-fiction\nhistory", "history" }, { "self-help", "thought" }, { "memoirs", "lives" }, { "historical-fiction", "history" } }
+end)
+
 T.test("a dramatic novel is no play, and a novel about musicians no song", function()
     each{ { "Drama", "poetry" }, { "English drama -- Early modern", "poetry" }, { "Novela\nDrama", nil }, { "Narrativa\nDrama", nil }, { "Fiction\nFamily Saga\nDrama", nil }, { "Drama familiar", nil }, { "Family drama", nil }, { "Psychological Drama", nil },
         { "Theater -- Fiction", nil }, { "Musicians -- Fiction\nMusic -- Fiction", nil }, { "Shakespeare, William, 1564-1616\nDrama\nTragedies\nFiction", "poetry" },
