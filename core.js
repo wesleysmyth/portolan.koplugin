@@ -853,8 +853,12 @@ function drawLand(ink, map, isle, n, u) {
   spots.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
   for (const p of spots) Stamps[p.kind](ink, p.x, p.y, kinds[0] === p.kind ? p.size : size, u, roll);
 }
+function lastMark(isle, u) { // where the way through a book ends: a cross if it was finished, else a flag. A large island gets larger marks, by v. The boxes are what is black in them: the cross, or pole and cloth
+  const { shape, book, scale } = isle, v = u * max(1, min(1.6, scale / (95 * u))), done = book.status === "complete", size = (done ? 4.6 : 9) * v, at = shape.at(book.read), x = isle.x + at[0] * scale, y = isle.y + at[1] * scale;
+  return { stamp: done ? "cross" : "flag", x, y, size, v, boxes: done ? [[x - size, y - size, x + size, y + size]] : [[x, y - 1.5 * size, x, y], [x, y - 1.5 * size, x + size, y - 0.8 * size]] };
+}
 function drawWay(ink, isle, u) {
-  const { shape: s, book, scale } = isle, v = u * max(1, min(1.6, scale / (95 * u)));
+  const { shape: s, book, scale } = isle, mark = lastMark(isle, u), v = mark.v;
   const at = (t) => { const [x, y] = s.at(t); return [isle.x + x * scale, isle.y + y * scale]; };
   let long = 0, [px, py] = at(0);
   for (let k = 1; k <= 60; k++) { const [x, y] = at(k / 60 * book.read); long = long + sqrt(sq(x - px) + sq(y - py)); px = x; py = y; }
@@ -862,8 +866,7 @@ function drawWay(ink, isle, u) {
   for (let k = 0; k <= many; k++) { const [x, y] = at(k / many * book.read); ink.disc(x, y, 1.9 * v, 255); ink.disc(x, y, 1.05 * v, 0); }
   const room = max(0, floor(long / (13 * v)) - 1), weeks = min(floor(book.days / 7), room), days = min(book.days % 7, room - weeks);
   for (let k = 1; k <= weeks + days; k++) { const [x, y] = at(book.read * k / (weeks + days + 1)); Stamps.tent(ink, x, y + 1.5 * v, (k <= weeks ? 4.8 : 3.1) * v, v); }
-  const [ex, ey] = at(book.read);
-  if (book.status === "complete") Stamps.cross(ink, ex, ey, 4.6 * v, v); else Stamps.flag(ink, ex, ey, 9 * v, v);
+  Stamps[mark.stamp](ink, mark.x, mark.y, mark.size, v);
 }
 // ---- the way over the sea from one book to the next ----
 const LAND = 400, WRITTEN = 45, OFFING = 13, SHY = 0.22; // what a step costs that should not be taken, where one over the open sea costs 1; closer to the shore than OFFING, each point of nearness adds SHY
@@ -944,7 +947,9 @@ function drawRoute(ink, map, isles, route, u) {
   const find = pilot(map, u), numbers = new Map(isles.map((isle, k) => [isle.book, k + 1]));
   const place = (isle, t) => { if (!isle.shape) return [isle.x, isle.y]; const [x, y] = isle.shape.at(t); return [isle.x + x * isle.scale, isle.y + y * isle.scale]; };
   const legs = [], all = isles.map((isle) => place(isle, 0)); // the ways through the books begin there, with a dot of their own
-  const free = (x, y) => map.ownerAt(x, y) === 0 && !map.quietAt(x, y) && map.farAt(x, y) >= 3 * u && !all.some((p) => sq(p[0] - x) + sq(p[1] - y) < sq(5 * u));
+  const marks = isles.filter((isle) => isle.shape).flatMap((isle) => lastMark(isle, u).boxes); // of a book barely begun, the flag flies over the water
+  const free = (x, y) => map.ownerAt(x, y) === 0 && !map.quietAt(x, y) && map.farAt(x, y) >= 3 * u && !all.some((p) => sq(p[0] - x) + sq(p[1] - y) < sq(5 * u))
+    && !marks.some((b) => sqrt(sq(max(0, b[0] - x, x - b[2])) + sq(max(0, b[1] - y, y - b[3]))) < 4.5 * u);
   for (let i = 1; i < route.length; i++) {
     const number = numbers.get(route[i - 1]), here = isles[number - 1], there = isles[numbers.get(route[i]) - 1];
     const way = find(place(here, here.book.read), place(there, 0), here.shape ? number : 0);

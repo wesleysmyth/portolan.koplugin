@@ -67,6 +67,12 @@ for i, c in ipairs{ { 1, 758, 1024 }, { 2, 758, 1024 }, { 15, 1264, 1680 }, { 22
     s.route = s.books
     keep(("route-b%d-%dx%d"):format(c[1], c[2], c[3]), s, c[2], c[3])
 end
+for _, seed in ipairs{ 1, 2, 5 } do -- many books barely begun, whose flags stand right behind the shore
+    local s = sheet(15, seed)
+    for i, b in ipairs(s.books) do if i % 3 ~= 0 then b.status, b.read = "reading", 0.01 * (i % 5) end end
+    s.route = s.books
+    keep("route-begun-" .. seed, s, 758, 1024)
+end
 keep("route-sample", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, false, true)[1], 1264, 1680)
 keep("route-sample-by-author", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, true, true)[1], 758, 1024)
 
