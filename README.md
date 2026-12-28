@@ -30,6 +30,8 @@ There is one chart for each year, and a second sheet when a year has many books.
 
 The islands lie in the order in which you read the books. If you'd rather see them by author, switch on **Keep an author's books together** in the menu: then books by the same author are neighbours, and among them the books of a series. The book you read last still comes last.
 
+**Draw the route from book to book** adds a dotted line over the sea, from the cross in one book to the landing place of the next, in the order of reading.
+
 ## Install
 
 **From inside KOReader:** open [App Store](https://github.com/omer-faruq/appstore.koplugin) or [Storefront](https://github.com/ultimatejimmy/storefront.koplugin), look for *portolan*, install it and restart KOReader.

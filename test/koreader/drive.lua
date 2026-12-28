@@ -96,6 +96,7 @@ local function menu_item(text)
     for _, item in ipairs(menu_items()) do if item.text == text then return item end end
 end
 local TOGETHER = "Keep an author's books together"
+local ROUTE = "Draw the route from book to book"
 
 local function menu_texts()
     local menu = ui().menu
@@ -137,7 +138,7 @@ function stories.chart()
     write("-- nothing read yet")
     check(ui().portolan ~= nil, "the plugin is loaded")
     local texts = menu_texts()
-    check(texts == "Show the chart, Show a sample chart, Keep an author's books together, Web address on saved pictures, How to read the chart", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
+    check(texts == "Show the chart, Show a sample chart, Keep an author's books together, Draw the route from book to book, Web address on saved pictures, How to read the chart", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
     show()
     local box = top()
     check(box.text and box.text:find("no book to draw yet"), "without books it explains itself")
@@ -252,6 +253,42 @@ function stories.chart()
     if together then together.callback() end
     authors = last_year()
     check(authors == by_time, "and switched off again, all is as before", authors)
+
+    write("-- the route from book to book")
+    local function chart_of_last_year()
+        show()
+        local open = top()
+        if not open.sheets then return end
+        open:turn(-1)
+        wait(0.5)
+        local map = open.map
+        UIManager:close(open)
+        return map
+    end
+    local function stops(map) -- the authors along the route
+        local names = {}
+        for i, leg in ipairs(map.route or {}) do names[i] = leg.from.author:match("%S+$"); names[i + 1] = leg.to.author:match("%S+$") end
+        return table.concat(names, " ")
+    end
+    local bare = chart_of_last_year()
+    local without, route = bare.picture:copy(), menu_item(ROUTE)
+    check(route and not route.checked_func() and not bare.route, "that is off at first, too")
+    if route then route.callback() end
+    check(route and route.checked_func(), "it can be switched on")
+    local map = chart_of_last_year()
+    check(stops(map) == by_time, "it leads from book to book in the order of reading", stops(map))
+    local points = differing(map.picture, without)
+    check(points > 500, "and is on the picture", points .. " points differ")
+    map.picture:writePNG(OUT .. "/pictures/route.png")
+    if together then together.callback() end
+    map = chart_of_last_year()
+    check(map.isles[2].book.author == "Jane Austen" and stops(map) == by_time, "also while an author's islands are neighbours", stops(map))
+    if together then together.callback() end
+    ui().portolan:show_sample(); wait(0.4)
+    check(top().map and top().map.route and #top().map.route == 14, "the sample has one, too")
+    UIManager:close(top())
+    if route then route.callback() end
+    check(differing(chart_of_last_year().picture, without) == 0, "switched off again, the chart is as before, point for point")
 end
 
 function stories.sleep()
@@ -343,6 +380,13 @@ function stories.sleep()
     if together then together.callback() end
     wait_until(function() return read(Sleep.file) == by_time end, 15)
     check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "and back, to the same picture as before")
+    local route = menu_item(ROUTE)
+    if route then route.callback() end
+    wait_until(function() return read(Sleep.file) ~= by_time end, 15)
+    check(read(Sleep.file) ~= by_time, "it follows the switch for the route as well")
+    if route then route.callback() end
+    wait_until(function() return read(Sleep.file) == by_time end, 15)
+    check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "and back")
     local portolan, draw, pictures = ui().portolan, ui().portolan.draw_sleep_screen, 0
     portolan.draw_sleep_screen = function(self, pause)
         pictures = pictures + 1

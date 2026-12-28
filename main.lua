@@ -27,15 +27,17 @@ local Screen = Device.screen
 
 local ADDRESSED = "portolan_address"    -- in KOReader's settings; missing means yes
 local BY_AUTHOR = "portolan_by_author" -- missing means no
+local ROUTE = "portolan_route"         -- missing means no
 
 local Portolan = WidgetContainer:extend{ name = "portolan", is_doc_only = false }
 
 local function no_pause() end
 
 local function by_author() return G_reader_settings:isTrue(BY_AUTHOR) end
+local function with_route() return G_reader_settings:isTrue(ROUTE) end
 
 -- Changes whenever the sleep screen would look different.
-local function mark() return Source.mark() .. (by_author() and " by author" or "") end
+local function mark() return Source.mark() .. (by_author() and " by author" or "") .. (with_route() and " with route" or "") end
 
 function Portolan:onDispatcherRegisterActions()
     Dispatcher:registerAction("portolan_show", { category = "none", event = "ShowPortolan", title = _("Portolan: chart of the books read"), general = true })
@@ -47,19 +49,26 @@ function Portolan:init()
     if not Sleep.drawn_today() then self:freshen() end
 end
 
+-- A line of the menu for something that changes the chart, and is off at first.
+function Portolan:switch(setting, text, help_text)
+    return {
+        text = text, help_text = help_text,
+        checked_func = function() return G_reader_settings:isTrue(setting) end,
+        callback = function()
+            G_reader_settings:flipNilOrFalse(setting)
+            self:freshen()
+        end,
+    }
+end
+
 function Portolan:addToMainMenu(menu_items)
     local items = {
         { text = _("Show the chart"), callback = function() self:onShowPortolan() end },
         { text = _("Show a sample chart"), callback = function() self:show_sample() end },
-        {
-            text = _("Keep an author's books together"),
-            help_text = _("Normally the islands lie in the order in which you read the books. With this switched on, books by the same author are neighbours, and among them the books of a series. The book you read last still comes last."),
-            checked_func = by_author,
-            callback = function()
-                G_reader_settings:flipNilOrFalse(BY_AUTHOR)
-                self:freshen()
-            end,
-        },
+        self:switch(BY_AUTHOR, _("Keep an author's books together"),
+            _("Normally the islands lie in the order in which you read the books. With this switched on, books by the same author are neighbours, and among them the books of a series. The book you read last still comes last.")),
+        self:switch(ROUTE, _("Draw the route from book to book"),
+            _("A dotted line leads over the sea from island to island, in the order in which you read the books. It keeps that order when an author's books lie together, but then it has to cross the sea more often.")),
         {
             text = _("Web address on saved pictures"),
             help_text = _("One small line in the lower frame tells whoever sees the picture where it comes from. It is only on pictures you save, never on the chart in KOReader or on the sleep screen."),
@@ -80,8 +89,8 @@ function Portolan:addToMainMenu(menu_items)
 end
 
 function Portolan:sheets(w, h, pause)
-    local together = by_author() -- before the first pause, or the sleep screen's mark would name another order than its picture has
-    return Logbook.sheets(Logbook.books(Source.read(self.ui, pause)), Chart.most_books(w, h), together)
+    local together, route = by_author(), with_route() -- before the first pause, or the sleep screen's mark would name something else than its picture shows
+    return Logbook.sheets(Logbook.books(Source.read(self.ui, pause)), Chart.most_books(w, h), together, route)
 end
 
 -- Shows a message while something is being worked out.
@@ -128,7 +137,7 @@ end
 
 function Portolan:show_sample()
     local view = meanwhile(_("Drawing the chart…"), function()
-        local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")))), Chart.most_books(Screen:getWidth(), Screen:getHeight()), by_author())
+        local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")))), Chart.most_books(Screen:getWidth(), Screen:getHeight()), by_author(), with_route())
         return self:viewer(sheets, 1, true)
     end)
     if view then UIManager:show(view) end
@@ -139,7 +148,7 @@ function Portolan:explain()
         show_icon = false,
         text = _([[Each island is a book. More pages make a larger island. Its shape belongs to that title and author and never changes.
 
-Dotted line: your way through the book
+Dotted line: your way through the book, and at sea the route to the next one
 Small tent: a day, large tent: a week
 Cross: finished
 Flag: this is how far you got
