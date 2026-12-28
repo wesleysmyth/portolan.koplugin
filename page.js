@@ -3,6 +3,7 @@ import { booksFromCrossPoint } from "./crosspoint.js";
 import { isDatabase } from "./database.js";
 import { arrive, leave } from "./hardcover.js";
 import { booksFromKindle, booksFromSessions } from "./kindle.js";
+import { KINDS } from "./kinds.js";
 import { booksFromKobo, isKobo } from "./kobo.js";
 import { booksFromLibby } from "./libby.js";
 import { booksFrom, clean, fillYears, frontYear, pack, textOf, unpack } from "./lists.js";
@@ -14,10 +15,10 @@ const $ = (id) => document.getElementById(id);
 const KEPT = "portolan", YEARS = [$("years"), $("into")]; // two menus of years: above the list, and where books without a date go
 const HARDCOVER = "", HERE = location.origin + location.pathname.replace(/index\.html$/, ""); // the public name of this page at Hardcover. Without one there is no button
 const FROM_KINDLE = " Each tent is a day or a week of reading. Amazon gives no page counts, so the land comes from your hours, 50 pages for each.", NOTHING_ON_KINDLE = "No book in this Kindle history was open for ten minutes yet.";
-const CLASSICS = { year: "2026", books: [["Dracula", "Bram Stoker", 418], ["The Time Machine", "H. G. Wells", 118], ["Pride and Prejudice", "Jane Austen", 432], ["Treasure Island", "Robert Louis Stevenson", 311],
-  ["Ulysses", "James Joyce", 783, "abandoned"], ["Frankenstein", "Mary Shelley", 280], ["The War of the Worlds", "H. G. Wells", 192], ["Jane Eyre", "Charlotte Brontë", 532], ["The Hound of the Baskervilles", "Arthur Conan Doyle", 256],
-  ["Emma", "Jane Austen", 474], ["Heart of Darkness", "Joseph Conrad", 112], ["Great Expectations", "Charles Dickens", 544], ["A Study in Scarlet", "Arthur Conan Doyle", 145], ["Kidnapped", "Robert Louis Stevenson", 276],
-  ["Moby-Dick", "Herman Melville", 720, "reading"]].map(([title, author, pages, status = "complete"]) => ({ title, author, pages, status })) };
+const CLASSICS = { year: "2026", books: [["Dracula", "Bram Stoker", 418, "horror"], ["The Time Machine", "H. G. Wells", 118, "space"], ["Pride and Prejudice", "Jane Austen", 432, "love"], ["Treasure Island", "Robert Louis Stevenson", 311, "adventure"],
+  ["Ulysses", "James Joyce", 783, "", "abandoned"], ["Frankenstein", "Mary Shelley", 280, "horror"], ["The War of the Worlds", "H. G. Wells", 192, "space"], ["Jane Eyre", "Charlotte Brontë", 532, "love"], ["The Hound of the Baskervilles", "Arthur Conan Doyle", 256, "crime"],
+  ["Emma", "Jane Austen", 474, "love"], ["Heart of Darkness", "Joseph Conrad", 112], ["Great Expectations", "Charles Dickens", 544], ["A Study in Scarlet", "Arthur Conan Doyle", 145, "crime"], ["Kidnapped", "Robert Louis Stevenson", 276, "history"],
+  ["Moby-Dick", "Herman Melville", 720, "adventure", "reading"]].map(([title, author, pages, kind, status = "complete"]) => ({ title, author, pages, status, ...(kind && { kind }) })) }; // the kinds of the plugin's sample
 const own = Math.round(Math.min(screen.width, screen.height) * devicePixelRatio), tall = Math.round(Math.max(screen.width, screen.height) * devicePixelRatio);
 const phone = matchMedia("(pointer: coarse)").matches && tall / own > 1.6 && own >= 700;
 const SIZES = { portrait: ["Portrait, 3:4", 1680, 2240], square: ["Square", 1800, 1800], phone: phone ? ["This phone’s wallpaper", own, tall] : ["Phone wallpaper", 1170, 2532], desktop: ["Desktop wallpaper", 2560, 1440], print: ["A4 for printing", 2480, 3508], reader: ["E-reader", 1264, 1680],
@@ -33,7 +34,7 @@ async function redraw() {
   $("save").disabled = $("link").disabled = $("share").disabled = !list.length; $("paper").classList.toggle("old", !list.length);
   if (!list.length) { $("done").textContent = "The first book makes the first island."; return; }
   $("wait").hidden = false;
-  const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null, together: $("together").checked, route: $("route").checked }, [, w, h, panel = false] = SIZES[size], on = paper;
+  const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null, together: $("together").checked, route: $("route").checked, kinds: $("kinds").checked }, [, w, h, panel = false] = SIZES[size], on = paper;
   await fontsFor(chosen);
   await new Promise((go) => setTimeout(go, 30)); // lets the browser show that something happens
   if (mine !== turn) return;
@@ -42,13 +43,15 @@ async function redraw() {
   $("wait").hidden = true;
   ready = null;
   if (!trouble && !$("share").hidden) prepare().catch(() => {});
-  $("done").textContent = trouble || (shown < list.length ? `Only the last ${shown} books fit on this size. A4 has the most room.` : "");
+  const fit = shown < list.length ? `Only the last ${shown} books fit on this size. A4 has the most room.` : "";
+  const none = chosen.kinds && !guest && !list.some((b) => b.kind) ? "No book here has a genre yet. Choose one in the list." : ""; // a guest sees no list
+  $("done").textContent = trouble || [fit, none].filter(Boolean).join(" ");
 }
 let soon;
 function changed(wait = 350) {
   clearTimeout(soon); soon = setTimeout(redraw, wait);
   if (years) listYears(); // the numbers of books
-  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], undated, paper, size, credit: $("credit").checked, together: $("together").checked, route: $("route").checked })); } catch { /* a private window */ }
+  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], undated, paper, size, credit: $("credit").checked, together: $("together").checked, route: $("route").checked, kinds: $("kinds").checked })); } catch { /* a private window */ }
 }
 
 // ---- the list ----
@@ -57,6 +60,16 @@ function field(book, key, label, more = {}) {
   input.setAttribute("aria-label", label);
   input.addEventListener("input", () => { book[key] = key === "pages" ? Math.max(0, Math.min(99999, parseInt(input.value, 10) || 0)) : input.value; changed(); });
   return input;
+}
+function genre(book) { // hidden by the style sheet unless symbols are wanted
+  const menu = document.createElement("select");
+  menu.className = "genre";
+  menu.setAttribute("aria-label", "Genre");
+  menu.add(new Option("no genre", ""));
+  for (const [kind, name] of Object.entries(KINDS).sort((a, b) => a[1].localeCompare(b[1], "en"))) menu.add(new Option(name, kind));
+  menu.value = book.kind || "";
+  menu.addEventListener("change", () => { if (menu.value) book.kind = menu.value; else delete book.kind; changed(0); });
+  return menu;
 }
 function row(book) {
   const li = document.createElement("li"), sub = document.createElement("div"), status = document.createElement("select"), gone = document.createElement("button");
@@ -69,7 +82,7 @@ function row(book) {
   gone.setAttribute("aria-label", `Remove ${book.title || "this book"}`);
   gone.addEventListener("click", () => { books.splice(books.indexOf(book), 1); const next = li.nextElementSibling || li.previousElementSibling; li.remove(); (next ? next.querySelector(".gone") : $("add")).focus(); changed(0); });
   sub.append(field(book, "author", "Author", { maxLength: 120 }), status);
-  li.append(field(book, "title", "Title", { maxLength: 300 }), sub, field(book, "pages", "Pages", { type: "number", min: 0, max: 99999, inputMode: "numeric" }), gone);
+  li.append(field(book, "title", "Title", { maxLength: 300 }), sub, field(book, "pages", "Pages", { type: "number", min: 0, max: 99999, inputMode: "numeric" }), gone, genre(book));
   return li;
 }
 function offer() { // the books without a date, the newest first
@@ -152,7 +165,7 @@ for (const [key, [name, back]] of Object.entries(PAPERS)) {
 }
 for (const [key, [name]] of Object.entries(SIZES)) $("size").add(new Option(name, key));
 $("size").addEventListener("change", () => { size = $("size").value; changed(0); });
-for (const tick of ["credit", "together", "route"]) $(tick).addEventListener("change", () => changed(0));
+for (const tick of ["credit", "together", "route", "kinds"]) $(tick).addEventListener("change", () => changed(0));
 $("year").addEventListener("input", () => { year = $("year").value; changed(); });
 for (const menu of YEARS) menu.addEventListener("change", () => openYear(menu.value));
 $("list").addEventListener("submit", (e) => e.preventDefault());
@@ -189,7 +202,7 @@ if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" }
 }
 $("link").addEventListener("click", async () => {
   let link = "", copied;
-  const making = pack(year, books.filter((b) => b.title.trim()), $("together").checked, $("route").checked).then((c) => location.href.split("#")[0] + "#c=" + c);
+  const making = pack(year, books.filter((b) => b.title.trim()), $("together").checked, $("route").checked, $("kinds").checked).then((c) => location.href.split("#")[0] + "#c=" + c);
   try { // Safari wants the copying to begin at once, before the link is ready
     copied = navigator.clipboard.write([new ClipboardItem({ "text/plain": making.then((l) => new Blob([l], { type: "text/plain" })) })]).then(() => true, () => false);
   } catch { copied = false; }
@@ -205,7 +218,7 @@ async function start() {
   if (sent) try { kept = await unpack(sent[1]); guest = kept.books.length > 0; } catch { kept = null; }
   const broken = location.hash.startsWith("#c=") && !guest;
   if (!guest) try { kept = JSON.parse(localStorage.getItem(KEPT)); kept = { ...kept, ...clean(kept.year, kept.books, 5000) }; } catch { kept = null; }
-  $("together").checked = kept?.together === true; $("route").checked = kept?.route === true;
+  $("together").checked = kept?.together === true; $("route").checked = kept?.route === true; $("kinds").checked = kept?.kinds === true;
   if (kept?.books?.length || kept?.undated?.length || kept?.years?.some?.((y) => y?.[1]?.length)) {
     year = kept.year; books = kept.books; days = kept.days ?? null;
     if (PAPERS[kept.paper]) paper = kept.paper;
