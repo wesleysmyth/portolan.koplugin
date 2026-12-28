@@ -2,6 +2,7 @@
 local ffi = require("ffi")
 local Contour = require("portolan/contour")
 local Dice = require("portolan/dice")
+local Emblems = require("portolan/emblems")
 local Ink = require("portolan/ink")
 local Isle = require("portolan/isle")
 local Layout = require("portolan/layout")
@@ -455,6 +456,55 @@ local function draw_route(ink, map, isles, route, u, pause)
     return legs
 end
 
+-- How far a point lies outside a box.
+local function beyond(box, x, y) return sqrt(max(0, box[1] - x, x - box[3]) ^ 2 + max(0, box[2] - y, y - box[4]) ^ 2) end
+
+-- A place for the emblem of each book whose kind is known: in open water beside its name or else below it, and always much closer to that name than to any other.
+-- Nothing makes room for an emblem. Where there is no such place, the book goes without.
+local function find_berths(map, isles, boxes, edge, look, w, h, pause)
+    local u, size, taken, found = look.u, look.px * (#isles > 16 and 1.45 or 1.62), { unpack(boxes) }, {}
+    local water = 2 * u -- at least so much of it lies between an emblem and anything else
+    local function open_water(b)
+        for y = b[2], b[4] + map.step, map.step do for x = b[1], b[3] + map.step, map.step do
+            local px, py = min(x, b[3]), min(y, b[4])
+            if map.owner_at(px, py) ~= 0 or map.far_at(px, py) < 3 * u + 0.71 * map.step then return false end -- the shore may be nearer to the point than to the middle of its cell
+        end end
+        return true
+    end
+    local function fits(b, isle)
+        if b[1] < edge or b[2] < edge or b[3] > w - 1 - edge or b[4] > h - 1 - edge then return false end
+        for _, o in ipairs(taken) do if b[1] < o[3] + water and b[3] > o[1] - water and b[2] < o[4] + water and b[4] > o[2] - water then return false end end
+        local x, y = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
+        local own = beyond(isle.name, x, y)
+        for _, other in ipairs(isles) do if other ~= isle and beyond(other.name, x, y) < 1.7 * own then return false end end
+        return open_water(b)
+    end
+    for _, isle in ipairs(isles) do
+        local name, draw = isle.name, Emblems[isle.book.kind]
+        local around = draw and draw(nil, 0, 0, size) -- its box, if it stood at 0, 0
+        local function try(x, y)
+            x, y = floor(x + 0.5), floor(y + 0.5)
+            local box = { x + around[1], y + around[2], x + around[3], y + around[4] }
+            if not fits(box, isle) then return false end
+            found[#found + 1] = { book = isle.book, x = x, y = y, size = size, box = box }
+            taken[#taken + 1] = box
+            return true
+        end
+        local function moor()
+            local level = (name[2] + name[4] - around[2] - around[4]) / 2
+            for further = 0, 0.45, 0.15 do for _, lower in ipairs{ 0, 0.2, 0.4, -0.2 } do
+                local gap, y = (0.2 + further) * size, level + lower * size
+                if try(name[1] - gap - around[3], y) or try(name[3] + gap - around[1], y) then return end
+            end end
+            for _, aside in ipairs{ 0, -0.25, 0.25 } do
+                if try((name[1] + name[3]) / 2 + aside * (name[3] - name[1]), name[4] + water + 0.6 - around[2]) then return end
+            end
+        end
+        if draw then moor(); pause() end
+    end
+    return found
+end
+
 -- Whatever lives where nobody has read yet: up to three kinds, each once, where the sea is widest.
 local function find_creatures(map, boxes, w, h, margin, largest, u, roll, pause)
     local kinds, found = {}, {}
@@ -486,7 +536,7 @@ local function find_creatures(map, boxes, w, h, margin, largest, u, roll, pause)
     return found
 end
 
--- job: sheet (from the logbook, a route is drawn if it has one), w, h, measure(text, px, style) giving the width of a text, and pause(), called often.
+-- job: sheet (from the logbook; a route is drawn if it has one, and an emblem for every book that has a kind), w, h, measure(text, px, style) giving the width of a text, and pause(), called often.
 -- Returns the drawing and, apart from it, the texts: letters are the business of whoever has fonts.
 function Chart.draw(job)
     local sheet, w, h, pause = job.sheet, job.w, job.h, job.pause or function() end
@@ -510,7 +560,8 @@ function Chart.draw(job)
                 texts[#texts + 1] = { text = line, x = floor(nx + 0.5), y = floor(ny + (k - 1) * look.px * 1.18 + 0.5), px = look.px, style = "name" }
             end
             names[#names + 1] = { nx - item.name_w / 2 - 2 * u, ny - 1 * u, nx + item.name_w / 2 + 2 * u, ny + item.name_h }
-            boxes[#boxes + 1] = names[#names]
+            isle.name = names[#names]
+            boxes[#boxes + 1] = isle.name
             if item.shape then
                 local s, read = item.shape, item.book.read
                 function isle.known(x, y) return read >= 1 or s.along((x - isle.x) / isle.scale, (y - isle.y) / isle.scale) <= read end
@@ -539,7 +590,9 @@ function Chart.draw(job)
     local map = survey(isles, names, w, h, margin, u, pause)
     local roll = Dice.new(Dice.hash(sheet.year .. sheet.part))
     local creatures = find_creatures(map, boxes, w, h, margin, look.creature, u, roll, pause)
-    for _, c in ipairs(creatures) do map.hush(c.box) end
+    for _, c in ipairs(creatures) do map.hush(c.box); boxes[#boxes + 1] = c.box end
+    local emblems = find_berths(map, isles, boxes, margin * 0.8, look, w, h, pause)
+    for _, e in ipairs(emblems) do map.hush{ e.box[1] - 1.5 * u, e.box[2] - 1.5 * u, e.box[3] + 1.5 * u, e.box[4] + 1.5 * u } end
     draw_winds(ink, map, compass, margin, u)
     pause()
     draw_ripples(ink, map, u, roll, pause)
@@ -556,16 +609,16 @@ function Chart.draw(job)
     end
     if ship then Stamps.ship(ink, ship.x, ship.y, ship.size, u, ship.bow) end
     for _, c in ipairs(creatures) do Stamps[c.name](ink, c.x, c.y, c.size, u) end
+    for _, e in ipairs(emblems) do Emblems[e.book.kind](ink, e.x, e.y, e.size) end
     Stamps.compass(ink, compass.x, compass.y, compass.r, u)
     Stamps.plate(ink, plate[1], plate[2], plate[3], plate[4], u)
     return {
-        ink = ink, texts = texts, isles = isles, ship = ship, compass = compass, creatures = creatures, route = route, margin = margin,
+        ink = ink, texts = texts, isles = isles, ship = ship, compass = compass, creatures = creatures, emblems = emblems, route = route, margin = margin,
         land = function(x, y) return map.owner_at(x, y) ~= 0 end,
         book_at = function(x, y)
-            for _, isle in ipairs(isles) do
-                local b = isle.box
-                if x >= b[1] and y >= b[2] and x <= b[3] and y <= b[4] then return isle.book end
-            end
+            for _, things in ipairs{ emblems, isles } do for _, thing in ipairs(things) do
+                if beyond(thing.box, x, y) == 0 then return thing.book end
+            end end
         end,
     }
 end

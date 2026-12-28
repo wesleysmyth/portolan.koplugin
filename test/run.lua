@@ -18,7 +18,7 @@ end
 
 function T.ok(value, what) if not value then error(what or "expected something true", 2) end end
 
-local files = { "title", "isle", "ink", "png", "layout", "logbook", "voyage", "chart" }
+local files = { "title", "isle", "ink", "png", "layout", "logbook", "voyage", "kinds", "emblems", "chart" }
 for _, name in ipairs(arg[1] and { arg[1] } or files) do
     local chunk, err = loadfile("test/" .. name .. "_test.lua")
     if chunk then chunk(T) else failed[#failed + 1] = err end

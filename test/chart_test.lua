@@ -2,6 +2,7 @@ local T = ...
 local ffi = require("ffi")
 local Chart = require("portolan/chart")
 local Dice = require("portolan/dice")
+local Kinds = require("portolan/kinds")
 
 local function measure(text, px)
     local n = 0
@@ -29,6 +30,16 @@ local function draw(books, w, h, pause) return Chart.draw{ sheet = books, w = w,
 -- The same sheet with the route from book to book on it.
 local function routed(s) s.route = s.books; return s end
 
+local KINDS = {}
+for kind in pairs(Kinds.names) do KINDS[#KINDS + 1] = kind end
+table.sort(KINDS)
+
+-- The same sheet with a kind for every book but each seventh.
+local function sorted_by_kind(s)
+    for i, b in ipairs(s.books) do b.kind = i % 7 ~= 0 and KINDS[(i * 3 + #s.books) % #KINDS + 1] or nil end
+    return s
+end
+
 local charts = {}
 for _, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 15, 758, 1024 }, { 15, 1264, 1680 }, { 32, 1264, 1680 }, { 15, 1680, 1264 }, { 22, 600, 800 } } do
     for seed = 1, 3 do
@@ -38,6 +49,14 @@ for _, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 15, 758, 1024 }, { 15,
         local with_route = draw(routed(sheet(c[1], seed)), c[2], c[3])
         with_route.name, with_route.plain = map.name .. ", with route", map
         charts[#charts + 1] = with_route
+        local with_emblems = draw(sorted_by_kind(sheet(c[1], seed)), c[2], c[3])
+        with_emblems.name, with_emblems.bare = map.name .. ", with emblems", map
+        charts[#charts + 1] = with_emblems
+        if seed == 1 then
+            local with_both = draw(sorted_by_kind(routed(sheet(c[1], seed))), c[2], c[3])
+            with_both.name, with_both.bare = map.name .. ", with route and emblems", map
+            charts[#charts + 1] = with_both
+        end
     end
 end
 
@@ -186,7 +205,7 @@ T.test("the work comes in small pieces, so the reader can still turn a page", fu
     local function pause() local now = os.clock(); worst = math.max(worst, now - last); last = now end
     draw(sheet(32), 1264, 1680, pause)
     draw(sheet(3), 1264, 1680, pause)
-    draw(routed(sheet(32)), 1264, 1680, pause)
+    draw(sorted_by_kind(routed(sheet(32))), 1264, 1680, pause)
     pause()
     T.ok(worst < 0.08, ("longest piece %.3f s"):format(worst))
 end)
@@ -236,6 +255,83 @@ T.test("every dot of the route lies in open water, clear of the ship and the com
             for _, q in ipairs(all) do T.ok((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 > (4 * u) ^ 2, map.name .. ": two dots run into each other") end
             all[#all + 1] = p
         end end
+    end)
+end)
+
+-- Visits every chart with emblems, and tells how large its marks are.
+local function each_with_emblems(visit)
+    for _, map in ipairs(charts) do if map.bare then visit(map, math.sqrt(map.ink.w * map.ink.h / (758 * 1024))) end end
+end
+
+local function apart(a, b, by) return a[3] + by <= b[1] or b[3] + by <= a[1] or a[4] + by <= b[2] or b[4] + by <= a[2] end
+
+T.test("nearly every book whose kind is known gets its emblem, and no other book", function()
+    local wanted, found = 0, 0
+    each_with_emblems(function(map)
+        local seen = {}
+        for _, e in ipairs(map.emblems) do
+            T.ok(e.book.kind and not seen[e.book], map.name .. ": nobody asked for the emblem of " .. e.book.title)
+            seen[e.book], found = true, found + 1
+        end
+        for _, isle in ipairs(map.isles) do if isle.book.kind then wanted = wanted + 1 end end
+        T.equal(#map.bare.emblems, 0, map.name .. ": emblems without a kind")
+    end)
+    T.ok(found / wanted > 0.95, ("only %d of %d"):format(found, wanted))
+end)
+
+T.test("an emblem lies in open water and touches nothing that is written or drawn", function()
+    each_with_emblems(function(map, u)
+        local others = {}
+        for _, t in ipairs(map.texts) do
+            local half = measure(t.text, t.px) / 2
+            others[#others + 1] = { t.x - half, t.y, t.x + half, t.y + t.px }
+        end
+        local s, c = map.ship, map.compass
+        others[#others + 1] = { s.x - 1.4 * s.size, s.y - 1.65 * s.size, s.x + 1.4 * s.size, s.y + 0.65 * s.size }
+        others[#others + 1] = { c.x - c.r, c.y - c.r, c.x + c.r, c.y + c.r }
+        for _, creature in ipairs(map.creatures) do others[#others + 1] = creature.box end
+        for _, isle in ipairs(map.isles) do if not isle.shape then others[#others + 1] = { isle.x - 12 * u, isle.y - 12 * u, isle.x + 12 * u, isle.y + 8 * u } end end
+        for _, leg in ipairs(map.route or {}) do for _, p in ipairs(leg.dots) do others[#others + 1] = { p[1] - u, p[2] - u, p[1] + u, p[2] + u } end end
+        for _, e in ipairs(map.emblems) do
+            local b, name = e.box, ("%s: the emblem of %s"):format(map.name, e.book.title)
+            for y = b[2] - 1, b[4] + 1 do for x = b[1] - 1, b[3] + 1 do T.ok(not map.land(x, y), name .. " on land") end end
+            for _, o in ipairs(others) do T.ok(apart(b, o, 0), name .. " touches something") end
+            local function clear(x, y) T.ok(tone(map, x, y) > 250, ("%s: a line at %.1f, %.1f, right beside its box from %.1f, %.1f to %.1f, %.1f"):format(name, x, y, unpack(b))) end
+            for x = b[1], b[3] do clear(x, b[2] - 1); clear(x, b[4] + 1) end
+            for y = b[2], b[4] do clear(b[1] - 1, y); clear(b[3] + 1, y) end
+            others[#others + 1] = b
+        end
+    end)
+end)
+
+T.test("one sees which book an emblem belongs to: it lies much closer to that name than to any other", function()
+    each_with_emblems(function(map)
+        for _, e in ipairs(map.emblems) do
+            local middle, own, other = { (e.box[1] + e.box[3]) / 2, (e.box[2] + e.box[4]) / 2 }, 1e9, 1e9
+            for _, isle in ipairs(map.isles) do
+                if isle.book == e.book then own = outside(isle.name, middle) else other = math.min(other, outside(isle.name, middle)) end
+            end
+            T.ok(own * 1.5 < other, ("%s: %s, %.0f from its own name and %.0f from another"):format(map.name, e.book.title, own, other))
+            T.ok(own < 2.2 * e.size, ("%s: %s, %.0f away from its name"):format(map.name, e.book.title, own))
+        end
+    end)
+end)
+
+T.test("emblems move nothing: around them everything stays point for point", function()
+    each_with_emblems(function(map, u)
+        if map.route then return end -- which sails around them
+        local w, h, touched, room = map.ink.w, map.ink.h, {}, 11 * u -- the lines of the sea end before them, and always with a whole piece
+        for _, e in ipairs(map.emblems) do
+            for y = math.floor(e.box[2] - room), math.ceil(e.box[4] + room) do for x = math.floor(e.box[1] - room), math.ceil(e.box[3] + room) do touched[y * w + x] = true end end
+        end
+        for i = 0, w * h - 1 do if map.ink.px[i] ~= map.bare.ink.px[i] and not touched[i] then error(("%s: at %d, %d"):format(map.name, i % w, math.floor(i / w))) end end
+        for i, text in ipairs(map.texts) do T.ok(text.x == map.bare.texts[i].x and text.y == map.bare.texts[i].y, map.name .. ": a name has moved") end
+    end)
+end)
+
+T.test("a tap on an emblem finds its book, wherever it lies", function()
+    each_with_emblems(function(map)
+        for _, e in ipairs(map.emblems) do T.equal(map.book_at((e.box[1] + e.box[3]) / 2, (e.box[2] + e.box[4]) / 2), e.book, map.name) end
     end)
 end)
 
