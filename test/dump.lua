@@ -26,7 +26,7 @@ local function sheet(n, seed)
     return { year = "2026", books = books, part = 1, parts = 1, pages = 5210, days = 121 }
 end
 
-local function quote(text) return '"' .. text:gsub('[\\"]', "\\%0"):gsub("\n", "\\n"):gsub("\t", "\\t") .. '"' end
+local function quote(text) return '"' .. text:gsub('[\\"]', "\\%0"):gsub("%c", function(c) return ("\\u%04x"):format(c:byte()) end) .. '"' end
 local function json(v)
     if type(v) == "table" then
         local parts = {}
@@ -94,5 +94,18 @@ for _, t in ipairs{ "Dune (Dune, #1)", "A - B", "Frank Herbert - Dune", "Dune - 
         titles[#titles + 1] = { t, "Frank Herbert", room, Title.fit(t, "Frank Herbert", function(x) return measure(x, 16) end, room) }
     end
 end
+-- Whatever the plugin's own test asks about kinds, so that its new lines are compared without anybody copying them.
+local Kinds = require("portolan/kinds")
+local keywords, of = {}, Kinds.of
+function Kinds.of(k)
+    keywords[#keywords + 1] = { keywords = k, kind = of(k) }
+    return keywords[#keywords].kind
+end
+local silent = function() end
+assert(loadfile("test/kinds_test.lua"))({ test = function(_, body) body() end, ok = silent, equal = silent })
+for _, k in ipairs{ "ÄRGER UM DIE KRIMIS", "Œuvres de GUERRE", "ŒUVRES", "Spy\194\160novel", "War×peace", "Straße\nMÄRCHEN", "ЖАНР\nHorror", "war’s end",
+    "Ángel, Émile, 1840-1902 -- Travel", "Ørsted, Hans, 1777-1851 -- Physics", "Kinder\r\nLiebe", "Þjóð, ævi, saga", "crime, ÉTÉ, war, Ýmir" } do Kinds.of(k) end
+Kinds.of = of
+
 local f = assert(io.open(out .. "/index.json", "wb"))
-f:write(json{ charts = index, islands = islands, titles = titles }); f:close()
+f:write(json{ charts = index, islands = islands, titles = titles, keywords = keywords }); f:close()

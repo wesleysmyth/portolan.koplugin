@@ -1,7 +1,8 @@
 // Is a chart drawn here the same as one drawn by the plugin? usage: node same.mjs FOLDER (written by dump.lua)
 import { readFileSync } from "node:fs";
 import { draw, fit, isleOf, markOf } from "../core.js";
-const folder = process.argv[2], { charts, islands, titles } = JSON.parse(readFileSync(folder + "/index.json", "utf8"));
+import { kindOf } from "../kinds.js";
+const folder = process.argv[2], { charts, islands, titles, keywords } = JSON.parse(readFileSync(folder + "/index.json", "utf8"));
 const measure = (text, px) => { let n = 0; for (const c of text) n += Buffer.byteLength(c) > 2 ? 1 : 0.5; return n * px; };
 let bad = 0;
 const { abs } = Math, check = (ok, what) => { if (!ok) bad++; console.log((ok ? "same  " : "OTHER ") + what); };
@@ -21,4 +22,6 @@ check(coast.length === 0, `${islands.length - coast.length} of ${islands.length}
 check(way.length <= islands.length / 100, `${islands.length - way.length} of ${islands.length} ways across (a few may differ: sin and cos end in another digit)`);
 const wrong = titles.filter(([t, a, room, lines]) => JSON.stringify(fit(t, a, (x) => measure(x, 16), room)) !== JSON.stringify(lines));
 check(wrong.length === 0, `${titles.length - wrong.length} of ${titles.length} titles` + (wrong.length ? ", first: " + JSON.stringify([wrong[0], fit(wrong[0][0], wrong[0][1], (x) => measure(x, 16), wrong[0][2])]) : ""));
+const other = keywords.filter((k) => kindOf(k.keywords) !== (k.kind ?? null));
+check(keywords.length > 300 && other.length === 0, `${keywords.length - other.length} of ${keywords.length} kinds from keywords` + (other.length ? ", first: " + JSON.stringify([other[0], kindOf(other[0].keywords)]) : ""));
 process.exit(bad ? 1 : 0);

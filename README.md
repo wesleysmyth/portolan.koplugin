@@ -5,6 +5,7 @@ https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an o
 Plain files, no build step and no packages:
 
 - `core.js`: the drawing, a port of the plugin's Lua code
+- `kinds.js`: finds the kind of a book in its keywords, a port of the plugin's table
 - `lists.js`: reads exports, packs a list into a link
 - `hardcover.js`: reads a library from Hardcover's API after a sign-in there. The button stays hidden as long as `HARDCOVER` in `page.js` is empty
 - `database.js`: reads tables of a SQLite file
@@ -26,7 +27,7 @@ The content security policy in `index.html` lets the page talk to Hardcover's AP
 Run it with `python3 -m http.server` in this folder. Tests:
 
 ```
-node --test test/bmp.mjs test/crosspoint.mjs test/hardcover.mjs test/kindle.mjs test/kobo.mjs test/libby.mjs test/lists.mjs test/statistics.mjs
+node --test test/bmp.mjs test/crosspoint.mjs test/hardcover.mjs test/kindle.mjs test/kinds.mjs test/kobo.mjs test/libby.mjs test/lists.mjs test/statistics.mjs
 ```
 
 A book must have the same island here and on an e-reader. `test/dump.lua` draws charts with the plugin's code, `test/same.mjs` draws them again with `core.js` and compares them point for point. In a checkout of `main`:
