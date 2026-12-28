@@ -169,10 +169,30 @@ T.test("what shops and readers write", function()
 end)
 
 T.test("the shelves that readers make for themselves", function()
-    each{ { "love-it", nil }, { "books-i-love", nil }, { "love", "love" }, { "rom-com", "love" }, { "historical-romance", "love" }, { "romantasy", "magic" }, { "fairytales", "magic" }, { "fae", "magic" }, { "sci-fi-fantasy", nil }, { "fantasy-sci-fi", nil }, { "sci-fi-and-fantasy", nil },
+    each{ { "love-it", nil }, { "books-i-love", nil }, { "love", "love" }, { "rom-com", "love" }, { "rom-coms", "love" }, { "nordic-noir", "crime" }, { "scandi-noir", "crime" }, { "historical-romance", "love" }, { "romantasy", "magic" }, { "fairytales", "magic" }, { "fae", "magic" }, { "sci-fi-fantasy", nil }, { "fantasy-sci-fi", nil }, { "sci-fi-and-fantasy", nil },
         { "Science Fiction and Fantasy", nil }, { "sci-fi-fantasy\nspace-opera", "space" }, { "wwii", "war" }, { "ww2-fiction", "war" }, { "WWI", "war" }, { "whodunit", "crime" }, { "cozy-mystery", "crime" }, { "true-crime", "crime" }, { "funny", "humour" }, { "kids", "children" },
         { "middle-grade", "children" }, { "ya", "children" }, { "ya-fantasy", "magic" }, { "ya leído", nil }, { "to-read\nfavorites\nowned\n2026-reads\nbook-club\nkindle\naudiobooks\nclassics\nliterary-fiction\nshort-stories\ngraphic-novels", nil },
         { "non-fiction\nhistory", "history" }, { "self-help", "thought" }, { "memoirs", "lives" }, { "historical-fiction", "history" } }
+end)
+
+-- Many shelves are about the reader: what they missed in a book, what they thought of it, and where they keep it.
+T.test("a shelf that says what a book is not, or what somebody thought of it, tells no genre", function()
+    each{ { "not-romance", nil }, { "no-romance", nil }, { "non-romance", nil }, { "anti-romance", nil }, { "zero-romance", nil }, { "hated-the-romance", nil }, { "romance-subplot", nil }, { "non-fantasy", nil }, { "no-fantasy", nil }, { "Not Sci-Fi", nil }, { "not-horror", nil },
+        { "not-a-thriller", nil }, { "not-funny", nil }, { "did-not-love", nil }, { "didn-t-love", nil }, { "Didn’t love", nil }, { "no-love-for-this", nil }, { "love-to-reread", nil }, { "love-the-cover", nil }, { "self-love", nil }, { "love-hate", nil }, { "love-love-love", nil }, { "don-t-love", nil }, { "still-love", nil }, { "romance-free", nil }, { "without-romance", nil }, { "nature-vs-nurture", nil }, { "Nature and nurture", nil }, { "amor-towles", nil }, { "great-chemistry", nil }, { "no-chemistry", nil }, { "lyrical-prose", nil },
+        { "not-romance\nhorror", "horror" }, { "Non-Western philosophy", "thought" }, { "Anti-communist movements", "society" }, { "No plays -- Translations into English", "poetry" }, { "slow-burn-romance", "love" }, { "love-story", "love" }, { "chemistry", "science" }, { "Lyrical ballads", "poetry" } }
+end)
+
+T.test("a shelf that says where a book is, or when it was read, tells no genre", function()
+    each{ { "on-my-computer", nil }, { "ebook-on-computer", nil }, { "electronic", nil }, { "own-electronic", nil }, { "comp-titles", nil }, { "comp-lit", nil }, { "battle-of-the-books", nil }, { "pirated", nil }, { "treasured", nil }, { "read-while-traveling", nil }, { "to-explore", nil }, { "exploring-new-genres", nil },
+        { "Essays on computer science", "technology" }, { "computers", "technology" }, { "Electronic data processing", "technology" }, { "Britain, Battle of, Great Britain, 1940", "war" }, { "Battle of the Bulge", "war" }, { "pirates", "adventure" }, { "Piraten", "adventure" }, { "Buried treasure", "adventure" }, { "travel", "travel" }, { "Explorers", "travel" }, { "Exploración", "travel" } }
+end)
+
+T.test("the world of a series is no verse", function()
+    each{ { "marvel-verse", nil }, { "the-grisha-verse", nil }, { "spider-verse", nil }, { "Verse", "poetry" }, { "Verse satire, English", "poetry" }, { "novels-in-verse", "poetry" }, { "Free verse", "poetry" }, { "College verse, English -- England -- Oxford", "poetry" }, { "child_verse", "poetry" }, { "Occasional verse -- Early works to 1800", "poetry" }, { "Society verse", "poetry" }, { "Cautionary tales and verse", "poetry" } }
+end)
+
+T.test("no fiction in Spanish, either", function()
+    each{ { "No ficción\nFilosofía", "thought" }, { "No Ficción / Historia", "history" }, { "Ficción\nFilosofía", nil } }
 end)
 
 T.test("a dramatic novel is no play, and a novel about musicians no song", function()
