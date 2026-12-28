@@ -1,0 +1,47 @@
+name: How it runs on my e-reader
+description: Which device, how long the drawing takes, how it looks. A photo helps most of all.
+title: "Runs on: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! I could only test Portolan on a computer, so every report from a real e-reader helps, also a short one. Only the first question needs an answer.
+  - type: input
+    id: device
+    attributes:
+      label: Which e-reader?
+      placeholder: Kobo Clara BW, Kindle Paperwhite 5, Xteink X4 with CrossPoint, ...
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: What did you use?
+      multiple: true
+      options:
+        - The plugin in KOReader
+        - The chart as sleep screen in KOReader
+        - A sleep screen from the web page
+  - type: dropdown
+    id: time
+    attributes:
+      label: How long does the plugin take to draw a chart?
+      options:
+        - Less than 2 seconds
+        - 2 to 5 seconds
+        - 5 to 15 seconds
+        - Longer
+        - I only used the web page
+  - type: textarea
+    id: looks
+    attributes:
+      label: How does it look?
+      description: |
+        If you like, drag a photo of the screen in here. The chart shows the titles of your books. For a photo without them, choose "Show a sample chart" in the plugin's menu.
+        Is anything wrong, too small or too pale? Tell me that too. Please don't attach files from your e-reader, they hold more than the chart shows.
+  - type: checkboxes
+    id: photo
+    attributes:
+      label: Your photo
+      options:
+        - label: You may show my photo in the README and in posts about Portolan, with my GitHub name.
