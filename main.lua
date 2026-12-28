@@ -11,6 +11,7 @@ local Dispatcher = require("dispatcher")
 local InfoMessage = require("ui/widget/infomessage")
 local Logbook = require("portolan/logbook")
 local Painter = require("portolan/painter")
+local QRMessage = require("ui/widget/qrmessage")
 local Quietly = require("portolan/quietly")
 local Sample = require("portolan/sample")
 local Device = require("device")
@@ -24,6 +25,8 @@ local T = require("ffi/util").template
 local _ = require("gettext")
 
 local Screen = Device.screen
+
+local PROJECT = "github.com/wesleysmyth/portolan.koplugin"
 
 local ADDRESSED = "portolan_address"    -- in KOReader's settings; missing means yes
 local BY_AUTHOR = "portolan_by_author" -- missing means no
@@ -80,6 +83,7 @@ function Portolan:addToMainMenu(menu_items)
             callback = function() G_reader_settings:flipNilOrTrue(ADDRESSED) end,
         },
         { text = _("How to read the chart"), keep_menu_open = true, callback = function() self:explain() end },
+        { text = _("About Portolan"), keep_menu_open = true, callback = function() self:about() end },
     }
     if Device:supportsScreensaver() then -- KOReader hides its own sleep screen settings elsewhere, too
         table.insert(items, 2, {
@@ -164,6 +168,18 @@ Symbol near a name: the genre
 Books by the same author share a landscape.
 
 Tap an island for its book. Tap the sea to save the picture and for everything else. Swipe for other years.]]),
+    })
+end
+
+function Portolan:about()
+    UIManager:show(ConfirmBox:new{
+        icon = "notice-info",
+        text = T(_("Portolan %1\n\nHelp, the code, and the place for problems and photos of your screen:\n%2\n\nYour chart in a browser, also without KOReader:\n%3"), self.version, PROJECT, Painter.ADDRESS),
+        ok_text = _("Show a QR code"),
+        ok_callback = function()
+            UIManager:show(QRMessage:new{ text = "https://" .. PROJECT, width = Screen:getWidth(), height = Screen:getHeight() })
+        end,
+        cancel_text = _("Close"),
     })
 end
 

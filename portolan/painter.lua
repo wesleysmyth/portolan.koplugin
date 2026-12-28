@@ -7,9 +7,7 @@ local Chart = require("portolan/chart")
 local Png = require("portolan/png")
 local ffi = require("ffi")
 
-local Painter = {}
-
-local ADDRESS = "wesleysmyth.github.io/portolan.koplugin" -- the same line as on pictures from the web page
+local Painter = { ADDRESS = "wesleysmyth.github.io/portolan.koplugin" } -- the same line as on pictures from the web page
 local FILES = { name = "NotoSerif-Italic.ttf", title = "NotoSerif-BoldItalic.ttf" }
 
 -- KOReader scales font sizes to the screen. The chart counts in points of the screen, so this undoes the scaling.
@@ -54,7 +52,7 @@ end
 -- Returns a copy with the address of the web page in the lower frame, for a picture that leaves the device.
 function Painter.addressed(picture)
     local copy, w, h = picture:copy(), picture:getWidth(), picture:getHeight()
-    local mark = Chart.imprint(w, h, ADDRESS, measurer())
+    local mark = Chart.imprint(w, h, Painter.ADDRESS, measurer())
     local x1, y1, x2, y2 = unpack(mark.gap)
     copy:paintRect(x1, y1, x2 - x1 + 1, y2 - y1 + 1, Blitbuffer.COLOR_WHITE)
     for _, x in ipairs{ x1, x2 - mark.thick + 1 } do copy:paintRect(x, y1, mark.thick, y2 - y1 + 1, Blitbuffer.COLOR_BLACK) end
