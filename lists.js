@@ -1,4 +1,5 @@
 // Reads the lists that book sites export, and packs a list into a link. Nothing in here talks to a server.
+import { kindOf } from "./kinds.js";
 
 export function parseCsv(text) {
   text = text.replace(/^\uFEFF/, "");
@@ -59,7 +60,8 @@ export function booksFrom(text, thisYear) {
     const status = stopped || [shelf, ...get(row, "shelves").split(",")].some((s) => GAVE_UP.test(s.trim())) ? "abandoned" : /current|reading now|^reading|in.progress/.test(shelf) ? "reading" : /^(to|want|plan|up next|paused|wish)/.test(shelf) ? "" : "complete";
     if (!status) continue;
     const author = names[at.author] === "primary author" ? get(row, "author").replace(/^([^,]+), (.+)$/, "$2 $1") : get(row, "author"); // LibraryThing turns them round
-    const book = { title, author: firstOf(author), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status };
+    const kind = kindOf(get(row, "shelves").split(/,|\|{5}/).join("\n")); // each shelf or tag is one keyword. Openreads puts five bars between them
+    const book = { title, author: firstOf(author), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, ...(kind && { kind }) };
     if (status === "reading" || date) found.push({ ...book, date: status === "reading" ? thisYear * 10000 + 9999 : date }); else undated.push({ ...book, date: dateOf(get(row, "added")) });
   }
   for (const list of [found, undated]) list.sort((a, b) => a.date - b.date);
@@ -87,22 +89,31 @@ function byAuthor(books) {
 }
 
 // What the drawing wants. Books without a page count get the usual one of the list. From KOReader come also the days a book was read on (`on`) and
-// the share read; a chart from a link has only the number of days, for each book and for all together (`total`).
-export function sheetOf(year, books, total = null, together = false, route = false) {
+// the share read; a chart from a link has only the number of days, for each book and for all together (`total`). With `kinds` the books keep their kind, for the emblems.
+export function sheetOf(year, books, total = null, together = false, route = false, kinds = false) {
   const known = books.map((b) => b.pages).filter((p) => p > 0).sort((a, b) => a - b), usual = known[known.length >> 1] || 300;
   const last = books.findLastIndex((b) => b.status === "reading"), on = books.every((b) => b.on) ? [...new Set(books.flatMap((b) => b.on))] : null;
   const list = books.map((b, i) => ({ title: b.title, author: b.author, pages: b.pages || usual, status: b.status === "paused" ? "reading" : b.status,
-    read: b.status === "complete" ? 1 : b.read ?? (b.status === "abandoned" ? 0.2 : 0.5), days: b.on ? b.on.length : b.days || 0, current: i === last }));
+    read: b.status === "complete" ? 1 : b.read ?? (b.status === "abandoned" ? 0.2 : 0.5), days: b.on ? b.on.length : b.days || 0, current: i === last,
+    ...(kinds && b.kind && { kind: b.kind }) }));
   const pages = known.length === books.length ? list.reduce((sum, b) => sum + Math.floor(b.pages * b.read + 0.5), 0) : null, newest = on && Math.floor(Math.max(0, ...on) / 10000);
   return { year, books: together ? byAuthor(list) : list, together, part: 1, parts: 1, pages, days: on ? on.filter((d) => Math.floor(d / 10000) === newest).length : total, ...(route && { route: list }) };
 }
 
 const STATUS = ["complete", "reading", "abandoned", "paused"], MOST = 99999; // links depend on this order
+const KIND = ["crime", "space", "magic", "horror", "love", "adventure", "history", "war", "travel", "western",
+  "children", "humour", "poetry", "lives", "art", "nature", "science", "technology", "thought", "society"]; // links depend on this order, too: new kinds go to the end
 export async function through(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
-export async function pack(year, books, together = false, route = false) {
+export async function pack(year, books, together = false, route = false, kinds = false) {
   const { days, books: drawn } = sheetOf(year, books); // which days those were stays here
-  const list = books.map((b, i) => [b.title, b.author, b.pages, STATUS.indexOf(b.status), ...(b.on ? [drawn[i].days, b.read] : b.read != null ? [null, b.read] : [])]);
-  const bytes = await through(new TextEncoder().encode(JSON.stringify([route ? [year, days, +together, 1] : together ? [year, days, 1] : days === null ? year : [year, days], ...list])), new CompressionStream("deflate-raw"));
+  const list = books.map((b, i) => {
+    const entry = [b.title, b.author, b.pages, STATUS.indexOf(b.status)], kind = kinds ? KIND.indexOf(b.kind) : -1;
+    if (b.on || b.read != null || kind >= 0) entry.push(b.on ? drawn[i].days : null, b.read ?? null);
+    if (kind >= 0) entry.push(kind);
+    return entry;
+  });
+  const head = kinds ? [year, days, +together, +route, 1] : route ? [year, days, +together, 1] : together ? [year, days, 1] : days === null ? year : [year, days];
+  const bytes = await through(new TextEncoder().encode(JSON.stringify([head, ...list])), new CompressionStream("deflate-raw"));
   let text = "";
   for (const b of bytes) text += String.fromCharCode(b);
   return btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
@@ -110,13 +121,13 @@ export async function pack(year, books, together = false, route = false) {
 export async function unpack(text) { // from a link, so anything may be in it
   if (text.length > 60000) throw new Error("too long"); // 400 books need less than half of that
   const bytes = Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
-  const [head, ...books] = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream("deflate-raw")))), [year, days, together, route] = [head].flat();
-  const chart = clean(year, books.map(([title, author, pages, status, days, read]) => ({ title, author, pages, status: STATUS[status], days, read })));
-  return { ...chart, ...(days != null && { days: whole(days) }), ...(together && { together: true }), ...(route && { route: true }) };
+  const [head, ...books] = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream("deflate-raw")))), [year, days, together, route, kinds] = [head].flat();
+  const chart = clean(year, books.map(([title, author, pages, status, days, read, kind]) => ({ title, author, pages, status: STATUS[status], days, read, kind: KIND[kind] })));
+  return { ...chart, ...(days != null && { days: whole(days) }), ...(together && { together: true }), ...(route && { route: true }), ...(kinds && { kinds: true }) };
 }
 const whole = (v) => Math.max(0, Math.min(MOST, Math.floor(+v) || 0));
 export function clean(year, books, most = 400) { // lists from links and from an older version of this page
   const words = (v, most) => String(v ?? "").slice(0, most);
   return { year: words(year, 14), books: books.slice(-most).map((b) => ({ title: words(b.title, 300), author: words(b.author, 120), pages: whole(b.pages), status: STATUS.includes(b.status) ? b.status : "complete",
-    ...(b.on ? { on: [b.on].flat().filter((d) => Number.isInteger(d) && d > 0 && d < 1e8) } : b.days != null && { days: whole(b.days) }), ...(b.read != null && { read: Math.max(0, Math.min(1, +b.read || 0)) }) })).filter((b) => b.title) };
+    ...(b.on ? { on: [b.on].flat().filter((d) => Number.isInteger(d) && d > 0 && d < 1e8) } : b.days != null && { days: whole(b.days) }), ...(b.read != null && { read: Math.max(0, Math.min(1, +b.read || 0)) }), ...(KIND.includes(b.kind) && { kind: b.kind }) })).filter((b) => b.title) };
 }

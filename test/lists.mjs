@@ -1,7 +1,8 @@
 // usage: node --test test/lists.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { booksFrom, clean, fillYears, frontYear, pack, parseCsv, sheetOf, textOf, unpack } from "../lists.js";
+import { KINDS } from "../kinds.js";
+import { booksFrom, clean, fillYears, frontYear, pack, parseCsv, sheetOf, textOf, through, unpack } from "../lists.js";
 
 const GOODREADS = `Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies
 1,"Dune (Dune, #1)",Frank Herbert,"Herbert, Frank",,"=""0441172717""","=""9780441172719""",5,4.27,Ace,Paperback,658,2019,1965,2026/03/02,2026/01/01,,,read,"Loved it,
@@ -158,4 +159,42 @@ test("a link gives back the same list, and a hostile one does no harm", async ()
   const link = await pack("2026", most);
   assert.equal((await unpack(link)).books.length, 400); assert.ok(link.length < 30000, `${link.length} characters`);
   await assert.rejects(unpack("A".repeat(60001)), /too long/);
+});
+test("a book gets its kind from the reader's shelves or tags, and none if they don't tell", () => {
+  const read = (head, row) => booksFrom(`Title,Author,Date Read,${head}\n${row}\n`, 2026).years.get("2026")[0];
+  assert.equal(read("Bookshelves", 'A,B,2026/01/01,"to-read, favorites, sci-fi"').kind, "space");
+  assert.equal(read("Tags", 'A,B,2026/01/01,"favorites,fantasy,dragons,horror"').kind, "magic", "one vote for each shelf");
+  assert.equal(read("Tags", "A,B,2026/01/01,classics|||||western").kind, "western", "Openreads puts these bars between tags");
+  assert.equal(read("Tags", "A,B,2026/01/01,fantasy|||||horror").kind, "magic", "among equals the shelf named first, not one long shelf");
+  for (const shelves of ["", '"to-read, favorites, owned, currently-reading, did-not-finish, 2026-reads, library"']) assert.ok(!("kind" in read("Bookshelves", `A,B,2026/01/01,${shelves}`)), shelves);
+  assert.equal(booksFrom("Title,Exclusive Shelf,Bookshelves\nOld,read,memoir\n", 2026).undated[0].kind, "lives", "also a book without a date");
+});
+test("the drawing gets the kinds only when asked", () => {
+  const books = [{ title: "Dune", author: "Herbert", pages: 600, status: "complete", kind: "space" }, { title: "Kim", author: "Kipling", pages: 300, status: "complete" }];
+  assert.deepEqual(sheetOf("2026", books).books.map((b) => "kind" in b), [false, false]);
+  assert.deepEqual(sheetOf("2026", books, null, false, false, true).books.map((b) => b.kind), ["space", undefined]);
+});
+const bytesOf = async (link) => new TextDecoder().decode(await through(Uint8Array.from(atob(link.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0)), new DecompressionStream("deflate-raw")));
+const linkOf = async (value) => Buffer.from(await through(new TextEncoder().encode(JSON.stringify(value)), new CompressionStream("deflate-raw"))).toString("base64url");
+test("a link with symbols says so and carries each book's kind by its place in a fixed list", async () => {
+  const books = [{ title: "Dune", author: "Herbert", pages: 600, status: "complete", kind: "space" }, { title: "Kim", author: "Kipling", pages: 300, status: "complete" },
+    { title: "Emma", author: "Austen", pages: 474, status: "reading", read: 0.5, kind: "love" }];
+  const link = await pack("2026", books, false, false, true);
+  assert.equal(await bytesOf(link), '[["2026",null,0,0,1],["Dune","Herbert",600,0,null,null,1],["Kim","Kipling",300,0],["Emma","Austen",474,1,null,0.5,4]]');
+  assert.deepEqual(await unpack(link), { year: "2026", books, kinds: true });
+  const every = Object.keys(KINDS).map((kind) => ({ title: kind, author: "", pages: 1, status: "complete", kind }));
+  assert.deepEqual((await unpack(await pack("2026", every, true, true, true))).books, every);
+});
+test("a link without symbols is what it always was, and old links still open", async () => {
+  const books = [{ title: "Dune", author: "Herbert", pages: 600, status: "complete", kind: "space", on: [20260102], read: 1 }];
+  assert.equal(await bytesOf(await pack("2026", books)), '[["2026",1],["Dune","Herbert",600,0,1,1]]');
+  assert.equal(await bytesOf(await pack("2026", books, true, true)), '[["2026",1,1,1],["Dune","Herbert",600,0,1,1]]');
+  assert.deepEqual(await unpack(await linkOf(["2026", ["Dune", "Herbert", 600, 0]])), { year: "2026", books: [{ title: "Dune", author: "Herbert", pages: 600, status: "complete" }] });
+});
+test("nothing that is no known kind gets in, neither from a link nor from the kept list", async () => {
+  const odd = [99, -1, "space", "length", "__proto__", "map", null, { a: 1 }].map((k, i) => ["T" + i, "", 1, 0, null, null, k]);
+  const chart = await unpack(await linkOf([["2026", null, 0, 0, 1], ...odd]));
+  assert.ok(chart.books.length === odd.length && chart.books.every((b) => !("kind" in b)), JSON.stringify(chart.books));
+  for (const kind of ["toString", "Space", "", 3, ["love"]]) assert.ok(!("kind" in clean("", [{ title: "A", kind }]).books[0]), String(kind));
+  assert.equal(clean("", [{ title: "A", kind: "love" }]).books[0].kind, "love");
 });
