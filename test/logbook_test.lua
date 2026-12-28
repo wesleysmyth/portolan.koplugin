@@ -266,3 +266,33 @@ T.test("a year on two sheets has a route on each, with the books of that sheet",
         for _, b in ipairs(sheet.route) do T.ok(here[b], b.title .. " lies on another sheet") end
     end
 end)
+
+T.test("the kind of a book comes from its keywords, and a book without them is still a book", function()
+    local lib = library()
+    lib.add("The King of Elfland's Daughter", "Lord Dunsany", { state = { status = "complete", keywords = "Fantasy fiction\nFairies -- Fiction" } })
+    lib.add("Ulysses", "James Joyce", { state = { status = "complete", keywords = "Psychological fiction" } })
+    lib.add("Emma", "Jane Austen", { state = { status = "complete" } })
+    lib.add("Deleted long ago", nil)
+    local kinds = {}
+    for i, b in ipairs(lib.read()) do kinds[i] = tostring(b.kind) end
+    T.equal(table.concat(kinds, " "), "magic nil nil nil")
+end)
+
+T.test("a book whose file was replaced keeps the kind that is known from either file", function()
+    local lib = library()
+    lib.add("Emma", "Jane Austen", { days = { "2026-01-01" }, md5 = "old", state = { keywords = "Love stories" } })
+    lib.add("Emma", "Jane Austen", { days = { "2026-01-02" }, md5 = "new", state = { status = "complete" } })
+    local books = lib.read()
+    T.equal(#books, 1); T.equal(books[1].status, "complete"); T.equal(books[1].kind, "love")
+end)
+
+T.test("the sample has the keywords that a library gives to its books, but only for those who ask", function()
+    local Sample = require("portolan/sample")
+    local function kinds(...)
+        local list = {}
+        for _, b in ipairs(Logbook.books(Sample.tables(...))) do list[#list + 1] = b.kind end
+        return table.concat(list, " ")
+    end
+    T.equal(kinds(2026), "")
+    T.equal(kinds(2026, true), "horror space love adventure horror space love crime love crime history adventure") -- not the three novels without a fitting keyword
+end)

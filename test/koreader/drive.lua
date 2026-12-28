@@ -47,9 +47,10 @@ local function find_button(dialog, text)
     for _, row in ipairs(dialog and dialog.buttons or {}) do for _, b in ipairs(row) do if b.text and b.text:find(text, 1, true) then return b end end end
 end
 
-local function write_book(name, title, first, last)
+local function write_book(name, title, first, last, genre)
     local f = io.open(("%s/books/%s.fb2"):format(OUT, name), "w")
-    f:write(('<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><author><first-name>%s</first-name><last-name>%s</last-name></author><book-title>%s</book-title><lang>en</lang></title-info></description><body><section>'):format(first, last, title))
+    f:write(('<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info>%s<author><first-name>%s</first-name><last-name>%s</last-name></author><book-title>%s</book-title><lang>en</lang></title-info></description><body><section>')
+        :format(genre and "<genre>" .. genre .. "</genre>" or "", first, last, title))
     for i = 1, 400 do f:write(("<p>%s, paragraph %d. The sea was calm, the wind fair, and nobody on board could say where the voyage would end or whether it would.</p>"):format(title, i)) end
     f:write("</section></body></FictionBook>"); f:close()
     return ("%s/books/%s.fb2"):format(OUT, name)
@@ -97,6 +98,7 @@ local function menu_item(text)
 end
 local TOGETHER = "Keep an author's books together"
 local ROUTE = "Draw the route from book to book"
+local GENRE = "Draw a symbol for each book's genre"
 
 local function menu_texts()
     local menu = ui().menu
@@ -131,14 +133,14 @@ local function more_books_this_year()
 end
 
 function stories.chart()
-    local emma = write_book("emma", "Emma", "Jane", "Austen")
+    local emma = write_book("emma", "Emma", "Jane", "Austen", "love_history")
     write_book("kim", "Kim", "Rudyard", "Kipling")
     wait(1)
 
     write("-- nothing read yet")
     check(ui().portolan ~= nil, "the plugin is loaded")
     local texts = menu_texts()
-    check(texts == "Show the chart, Show a sample chart, Keep an author's books together, Draw the route from book to book, Web address on saved pictures, How to read the chart", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
+    check(texts == "Show the chart, Show a sample chart, Keep an author's books together, Draw the route from book to book, Draw a symbol for each book's genre, Web address on saved pictures, How to read the chart", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
     show()
     local box = top()
     check(box.text and box.text:find("no book to draw yet"), "without books it explains itself")
@@ -289,6 +291,41 @@ function stories.chart()
     UIManager:close(top())
     if route then route.callback() end
     check(differing(chart_of_last_year().picture, without) == 0, "switched off again, the chart is as before, point for point")
+
+    write("-- a symbol for each book's genre")
+    local function look(at_emma) -- at this year's chart: the picture, and which books have which symbol
+        show()
+        local open, symbols = top(), {}
+        for i, e in ipairs(open.map.emblems) do symbols[i] = e.book.title .. " " .. e.book.kind end
+        for _, isle in ipairs(at_emma and open.map.isles or {}) do if isle.book.title == "Emma" then open:show_book(isle.book) end end
+        local text = at_emma and top().title or ""
+        if at_emma then wait(0.5); picture("genre"); UIManager:close(top()) end
+        local copy = open.map.picture:copy() -- the picture itself is gone with its chart
+        UIManager:close(open)
+        return copy, table.concat(symbols, ", "), text
+    end
+    local genre = menu_item(GENRE)
+    local plain, symbols = look()
+    check(genre and not genre.checked_func() and symbols == "", "that is off at first, too", symbols)
+    if genre then genre.callback() end
+    check(genre and genre.checked_func(), "it can be switched on")
+    local picture_with, text
+    picture_with, symbols, text = look(true)
+    check(symbols == "Emma love", "a book file's own genre is known, and books without a file have none", symbols)
+    check(differing(picture_with, plain) > 50, "the symbol is on the picture")
+    check(text:find("Genre: Romance", 1, true), "a tap on the island tells what it means", (text:gsub("\n", " / ")))
+    local info = ui().bookinfo
+    info:show(emma); wait(0.5)
+    info:setCustomMetadata(emma, info:getDocProps(emma, nil, true), "keywords", "Horror tales\nGhost stories"); wait(0.5)
+    info.kvp_widget:onClose(); wait(0.3)
+    _, symbols = look()
+    check(symbols == "Emma horror", "keywords that a reader has changed in KOReader count", symbols)
+    ui().portolan:show_sample(); wait(0.4)
+    check(top().map and #top().map.emblems == 12, "the sample has them, too", top().map and #top().map.emblems .. " symbols")
+    top().map.picture:writePNG(OUT .. "/pictures/sample-genre.png")
+    UIManager:close(top())
+    if genre then genre.callback() end
+    check(differing(look(), plain) == 0, "switched off again, the chart is as before, point for point")
 end
 
 function stories.sleep()
@@ -387,6 +424,14 @@ function stories.sleep()
     if route then route.callback() end
     wait_until(function() return read(Sleep.file) == by_time end, 15)
     check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "and back")
+    local genre = menu_item(GENRE)
+    local function drawn_as() return Sleep.notes:readSetting("mark") end
+    if genre then genre.callback() end
+    wait_until(function() return drawn_as():find("with kinds", 1, true) end, 15)
+    check(drawn_as():find("with kinds", 1, true), "and the switch for the symbols", drawn_as())
+    if genre then genre.callback() end
+    wait_until(function() return not Sleep.is_old(require("portolan/source").mark()) end, 15)
+    check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "and back again")
     local portolan, draw, pictures = ui().portolan, ui().portolan.draw_sleep_screen, 0
     portolan.draw_sleep_screen = function(self, pause)
         pictures = pictures + 1

@@ -5,6 +5,7 @@ local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local InfoMessage = require("ui/widget/infomessage")
 local InputContainer = require("ui/widget/container/inputcontainer")
+local Kinds = require("portolan/kinds")
 local Painter = require("portolan/painter")
 local Screen = Device.screen
 local UIManager = require("ui/uimanager")
@@ -86,6 +87,7 @@ function View:show_book(book)
     lines[#lines + 1] = ""
     lines[#lines + 1] = T(_("%1 pages. Read for %2, %3."), book.pages, duration(book.seconds), when)
     lines[#lines + 1] = state .. "."
+    if book.kind then lines[#lines + 1] = T(_("Genre: %1"), _(Kinds.names[book.kind])) end
     local dialog
     local row = { { text = _("Close"), callback = function() UIManager:close(dialog) end } }
     if book.file and self.on_open then

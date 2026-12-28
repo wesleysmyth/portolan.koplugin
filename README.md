@@ -24,6 +24,7 @@ A portolan is a sea chart of the Middle Ages, drawn by hand from what sailors ha
 | Dashed coast | Not read yet |
 | Ship | The book you are reading now |
 | Wreck | A book you put on hold |
+| Small symbol beside a name | The genre, if you switch that on |
 | Mountains, forest, dunes, ... | Books by the same author share a landscape |
 
 There is one chart for each year, and a second sheet when a year has many books. Swipe to change the sheet, tap an island to see its book, tap the sea to save the picture and for everything else. A new year comes to the front with its third book.
@@ -31,6 +32,12 @@ There is one chart for each year, and a second sheet when a year has many books.
 The islands lie in the order in which you read the books. If you'd rather see them by author, switch on **Keep an author's books together** in the menu: then books by the same author are neighbours, and among them the books of a series. The book you read last still comes last.
 
 **Draw the route from book to book** adds a dotted line over the sea, from the cross in one book to the landing place of the next, in the order of reading.
+
+**Draw a symbol for each book's genre** puts one of these beside the name. Tap an island to read what its symbol means.
+
+![Twenty small ink drawings with their genres: a stiletto for crime, a planet for science fiction, a tower for fantasy, a bat for horror, a heart for romance, an anchor for adventure, an hourglass for history, crossed sabres for war, a balloon for travel, a horseshoe for westerns, a kite for children's books, a jester's cap for humour, a lyre for poetry, a quill for lives, a palette for art, a leaf for nature, a flask for science, a cogwheel for technology, a candle for philosophy and scales for society](docs/genres.png)
+
+The genre comes from the keywords in the book's file, in English, German, French, Spanish or Italian. A book without a fitting keyword has no symbol, and neither has one that is no longer on the device. If a symbol is wrong or missing, tell KOReader: hold the book in the file browser, choose *Book information*, then hold the line *Keywords* and write what you like, for example *Fantasy*.
 
 ## Install
 

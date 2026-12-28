@@ -1,4 +1,5 @@
 -- Reads KOReader's own reading statistics. Only reads: nothing is ever written to them.
+local BookInfo = require("apps/filemanager/filemanagerbookinfo")
 local DataStorage = require("datastorage")
 local DocSettings = require("docsettings")
 local ReadHistory = require("readhistory")
@@ -40,7 +41,7 @@ local function each(conn, query, row)
 end
 
 -- What KOReader knows about the books whose files are still there: finished, on hold, how far. By the fingerprint the statistics use.
-local function states(ui, pause)
+local function states(ui, pause, with_keywords)
     local found = {}
     for _, item in ipairs(ReadHistory.hist) do
         if not item.dim and DocSettings:hasSidecarFile(item.file) then
@@ -50,7 +51,8 @@ local function states(ui, pause)
             local mark = settings:readSetting("partial_md5_checksum")
             if mark and not found[mark] then
                 local summary = settings:readSetting("summary")
-                found[mark] = { file = item.file, status = summary and summary.status, percent = reader and reader:getLastPercent() or settings:readSetting("percent_finished") }
+                found[mark] = { file = item.file, status = summary and summary.status, percent = reader and reader:getLastPercent() or settings:readSetting("percent_finished"),
+                    keywords = with_keywords and BookInfo.extendProps(settings:readSetting("doc_props"), item.file).keywords or nil } -- the reader's own, if they have changed them in KOReader
             end
             pause()
         end
@@ -59,7 +61,7 @@ local function states(ui, pause)
 end
 
 -- The three tables that the logbook wants.
-function Source.read(ui, pause)
+function Source.read(ui, pause, with_keywords)
     if ui.statistics and ui.document then ui.statistics:insertDB() end -- what was read since the book was opened
     local books, days = {}, {}
     with_database(function(conn)
@@ -73,7 +75,7 @@ function Source.read(ui, pause)
         end)
     end)
     pause()
-    return books, days, states(ui, pause)
+    return books, days, states(ui, pause, with_keywords)
 end
 
 -- Changes whenever something new was read.

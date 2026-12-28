@@ -1,4 +1,5 @@
 -- Turns KOReader's reading statistics into books, and books into sheets. No database code in here.
+local Kinds = require("portolan/kinds")
 local min, max, ceil, floor = math.min, math.max, math.ceil, math.floor
 
 local Logbook = {}
@@ -19,7 +20,8 @@ end
 
 -- books:  rows { id, title, authors, pages, read_pages, md5, series }
 -- days:   rows { id, day = "2026-12-31", seconds, last = time of the last page }
--- states: by md5, { status = "complete" | "reading" | "abandoned", percent = 0..1, file }, for files that still exist
+-- states: by md5, { status = "complete" | "reading" | "abandoned", percent = 0..1, file, keywords }, for files that still exist
+-- Keywords are only there if somebody wants to see the kinds of the books.
 function Logbook.books(books, days, states)
     local by_id, by_name, list = {}, {}, {}
     for _, row in ipairs(books) do
@@ -59,6 +61,9 @@ function Logbook.books(books, days, states)
             book.series = series_name(newest.row.series)
             for _, e in pairs(book.entries) do book.series = book.series or series_name(e.row.series) end
             book.file = state.file
+            local keywords = state.keywords
+            for _, e in pairs(book.entries) do keywords = keywords or states[e.row.md5] and states[e.row.md5].keywords end
+            book.kind = Kinds.of(keywords)
             book.read = min(1, max(0, state.percent or book.share))
             if state.status == "complete" or book.read >= (state.percent and AT_THE_END or MOST_PAGES) and state.status ~= "abandoned" then
                 book.status, book.read = "complete", 1

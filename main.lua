@@ -28,6 +28,7 @@ local Screen = Device.screen
 local ADDRESSED = "portolan_address"    -- in KOReader's settings; missing means yes
 local BY_AUTHOR = "portolan_by_author" -- missing means no
 local ROUTE = "portolan_route"         -- missing means no
+local KINDS = "portolan_kinds"         -- missing means no
 
 local Portolan = WidgetContainer:extend{ name = "portolan", is_doc_only = false }
 
@@ -35,9 +36,10 @@ local function no_pause() end
 
 local function by_author() return G_reader_settings:isTrue(BY_AUTHOR) end
 local function with_route() return G_reader_settings:isTrue(ROUTE) end
+local function with_kinds() return G_reader_settings:isTrue(KINDS) end
 
 -- Changes whenever the sleep screen would look different.
-local function mark() return Source.mark() .. (by_author() and " by author" or "") .. (with_route() and " with route" or "") end
+local function mark() return Source.mark() .. (by_author() and " by author" or "") .. (with_route() and " with route" or "") .. (with_kinds() and " with kinds" or "") end
 
 function Portolan:onDispatcherRegisterActions()
     Dispatcher:registerAction("portolan_show", { category = "none", event = "ShowPortolan", title = _("Portolan: chart of the books read"), general = true })
@@ -69,6 +71,8 @@ function Portolan:addToMainMenu(menu_items)
             _("Normally the islands lie in the order in which you read the books. With this switched on, books by the same author are neighbours, and among them the books of a series. The book you read last still comes last.")),
         self:switch(ROUTE, _("Draw the route from book to book"),
             _("A dotted line leads over the sea from island to island, in the order in which you read the books. It keeps that order when an author's books lie together, but then it has to cross the sea more often.")),
+        self:switch(KINDS, _("Draw a symbol for each book's genre"),
+            _("It stands beside the name: a heart for romance, a stiletto for crime, an anchor for adventure and seventeen more. Tap an island to read what its symbol means.\n\nThe genre comes from the book's keywords. A book without a fitting one has no symbol, nor has a book that is no longer on the device. You can change the keywords in KOReader, in the information about the book.")),
         {
             text = _("Web address on saved pictures"),
             help_text = _("One small line in the lower frame tells whoever sees the picture where it comes from. It is only on pictures you save, never on the chart in KOReader or on the sleep screen."),
@@ -89,8 +93,8 @@ function Portolan:addToMainMenu(menu_items)
 end
 
 function Portolan:sheets(w, h, pause)
-    local together, route = by_author(), with_route() -- before the first pause, or the sleep screen's mark would name something else than its picture shows
-    return Logbook.sheets(Logbook.books(Source.read(self.ui, pause)), Chart.most_books(w, h), together, route)
+    local together, route, kinds = by_author(), with_route(), with_kinds() -- before the first pause, or the sleep screen's mark would name something else than its picture shows
+    return Logbook.sheets(Logbook.books(Source.read(self.ui, pause, kinds)), Chart.most_books(w, h), together, route)
 end
 
 -- Shows a message while something is being worked out.
@@ -137,7 +141,7 @@ end
 
 function Portolan:show_sample()
     local view = meanwhile(_("Drawing the chart…"), function()
-        local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")))), Chart.most_books(Screen:getWidth(), Screen:getHeight()), by_author(), with_route())
+        local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")), with_kinds())), Chart.most_books(Screen:getWidth(), Screen:getHeight()), by_author(), with_route())
         return self:viewer(sheets, 1, true)
     end)
     if view then UIManager:show(view) end
@@ -155,6 +159,7 @@ Flag: this is how far you got
 Dashed coast: not read yet
 Ship: the book you are reading now
 Wreck: a book you put on hold
+Symbol beside a name: the genre
 
 Books by the same author share a landscape.
 
