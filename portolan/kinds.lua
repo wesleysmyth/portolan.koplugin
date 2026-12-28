@@ -13,39 +13,44 @@ local SERIOUS = true -- in a novel such a keyword names what somebody in it does
 -- Of one keyword the first row that finds something in it decides. Every entry is looked for at the beginning of a word: "histor" finds history and historical.
 -- A space at its end stands for the end of the word, a | for the end of the keyword. A row without a kind is for what sounds like something else.
 -- History comes last, because everything has one: "Art / History" is about art.
+-- The first rows are for headings that say themselves what a book is, whatever follows them, and for what goes to another kind in a novel.
 -- The short ones like "det " are the codes of FB2 books. After the English words come German, French, Spanish and Italian ones, all without accents.
 local ROWS = {
-    { nil, "history and criticism", "science fiction fantasy", "magic realism", "romance language", "juvenile delinquen" },
-    { "poetry", "poetry", "poem", "ballads ", "sonnet", "verse ", "songs ", "music ", "| opera", "drama", "tragedies", "plays ", "theater", "theatre",
+    { nil, "history and criticism", "literary criticism", "in literature ", "science fiction fantasy", "magic realism", "magical realism", "romance language", "language arts", "martial arts ", "juvenile delinquen" },
+    { "war", "wars conflicts", "war crimes " },
+    { "lives", SERIOUS, "| biography autobiography" },
+    { "thought", SERIOUS, "body mind spirit" },
+    { "science", SERIOUS, "outer space", "space science", "space explor", "space flight" },
+    { "poetry", "poetry", "poem", "ballads ", "sonnet", "verse ", "songs ", "music ", "| opera ", "| operas ", "operetta", "commedia ", "drama", "tragedies", "plays ", "theater", "theatre",
         "lyri", "gedicht", "musik ", "poesi", "teatro", "musique ", "musica " },
     { "love", "romance ", "love ", "courtship", "mate selection", "romantic ",
-        "liebe", "amour ", "romantica ", "romantico ", "amor ", "amore " },
-    { "western", "| western |", "westerns ", "western stories", "western fiction", "fiction western", "adv western", "cowboy", "frontier and pioneer", "outlaws", "oeste " },
-    { "horror", "horror", "ghost", "vampire", "werewol", "zombie", "monsters ", "haunted", "supernatural", "paranormal fiction", "occult fiction", "| gothic |", "gothic fiction", "gothic novel", "fiction gothic",
-        "horreur", "terror ", "orrore " },
-    { "magic", "fantasy", "fantasti", "magic ", "magical ", "dragon", "fairy tale", "fairies ", "wizard", "witch", "mytholog", "myths ", "folklore", "legends ", "arthurian", "arthur king", "elves ",
+        "liebe ", "liebes", "amour ", "romantica ", "romantico ", "amor ", "amore " },
+    { "western", "| western |", "westerns ", "western stories", "| western fiction", "fiction western", "adv western", "cowboy", "frontier and pioneer", "outlaws", "oeste " },
+    { "horror", "horror", "ghost ", "ghosts ", "vampire", "werewol", "zombie", "monsters ", "haunted", "supernatural", "paranormal fiction", "occult fiction", "| gothic |", "gothic fiction", "gothic novel", "fiction gothic",
+        "horreur", "| terror |", "de terror ", "ficcion terror ", "orrore " },
+    { "magic", "fantasy", "fantasti", "magic ", "magical ", "dragon ", "dragons ", "dragones ", "fairy tale", "fairies ", "wizard", "witch", "mytholog", "myths ", "folklore", "legends ", "arthurian", "arthur king", "elves ",
         "marchen", "contes ", "fantasia" },
-    { "space", "science fiction", "sci fi ", "scifi ", "sf ", "space opera", "space warfare", "imaginary wars", "star wars", "dystopia", "time travel", "cyberpunk", "steampunk", "interplanetary", "extraterrestrial", "life on other planets", "robots ",
-        "ciencia ficcion", "fantascienza" },
-    { "crime", "crime", "criminals ", "detective", "myster", "thriller", "murder", "private investigator", "serial killer", "espionage", "spies ", "spy ", "suspense", "police", "noir ", "det ",
+    { "space", "science fiction", "sci fi ", "scifi ", "sf ", "space opera", "space warfare", "outer space", "space explor", "space flight", "alternative histor", "alternate histor", "imaginary wars", "star wars", "dystopia", "time travel", "cyberpunk", "steampunk", "interplanetary", "extraterrestrial", "life on other planets", "robots ",
+        "ciencia ficcion", "fantascienza", "zeitreise", "voyages dans le temps", "viaje en el tiempo", "viajes en el tiempo", "viaje a traves del tiempo", "viajes interplanetarios" },
+    { "crime", "crime ", "crimes ", "crimen ", "criminals ", "detective", "myster", "thriller", "murder", "private investigator", "serial killer", "espionage", "spies ", "spy ", "suspense", "police", "| noir ", "fiction noir ", "roman noir ", "romans noirs ", "det ",
         "krimi", "policier", "espionnage", "policia", "intriga ", "novela negra", "giallo ", "gialli ", "polizies" },
-    { "war", "war ", "wars ", "warfare", "military", "soldier", "battle", "naval ", "krieg", "guerre", "guerra", "belic" },
+    { "war", "war ", "wars ", "warfare", "militar", "expeditionary force", "soldier", "battle", "naval ", "krieg", "guerre", "guerra", "belic" },
     { "adventure", "adventure", "sea stories", "pirate", "treasure", "shipwreck", "castaway", "voyages imaginary", "adv ", "abenteuer", "aventur", "avventur" },
     { "travel", "travel", "voyage", "explor", "expedition", "guidebook", "tourism", "reise", "viaje", "viaggi" },
     { "humour", "humor", "humour", "satire", "wit and", "jokes ", "parod", "comedy ", "comedies ", "satira ", "umoris" },
-    { "children", "children", "juvenil", "young adult", "picture book", "nursery", "child tale", "child prose", "child verse", "child adv", "kinder", "jugend", "enfant", "jeunesse", "infantil", "bambini ", "ragazzi " },
+    { "children", "children s ", "childrens ", "| children |", "| children fiction ", "fiction children ", "for children ", "juvenil", "young adult", "picture book", "nursery", "child tale", "child prose", "child verse", "child adv", "kinder", "jugend", "enfant", "jeunesse", "infantil", "bambini ", "ragazzi " },
     { "nature", "nature ", "natural history", "animals ", "birds ", "plants ", "garden", "botan", "zoolog", "ecolog", "trees ", "insects ", "dogs ", "cats ", "horses ", "wildlife",
         "natur ", "tiere ", "animaux ", "naturaleza ", "animales ", "natura ", "animali " },
     { "lives", SERIOUS, "biograph", "autobiograph", "memoir", "diaries ", "correspondence ", "biograf", "autobiograf", "memorias " },
-    { "technology", SERIOUS, "technolog", "engineer", "computer", "comp ", "programming", "software", "machinery", "electr", "internet ", "artificial intelligence", "aeronautic", "inventions ",
+    { "technology", SERIOUS, "technolog", "engineer", "computer", "comp ", "programming", "software", "machinery", "electri", "electro", "elektr", "internet ", "artificial intelligence", "aeronautic", "inventions ",
         "technik", "informatik", "informatiq", "informatic", "tecnolog", "tecnic" },
-    { "thought", SERIOUS, "philosoph", "psycholog", "religio", "theolog", "ethics ", "spiritual", "christian", "bible", "buddh", "islam", "judaism", "hindu", "church ", "sermons ", "self help", "self improvement",
+    { "thought", SERIOUS, "philosoph", "psycholog", "religio", "theolog", "ethics ", "spiritual", "christian", "bible", "buddh", "islam", "judaism", "hinduis", "hindus ", "church ", "sermons ", "self help", "self improvement",
         "conduct of life", "meditation", "mysticism", "stoic", "filosof", "psicolog" },
-    { "society", SERIOUS, "politic", "econom", "business", "law ", "government", "sociolog", "social science", "social problems", "social conditions", "socialis", "communis", "feminis", "democra", "finance", "management",
+    { "society", SERIOUS, "politic", "econom", "business", "law ", "government", "sociolog", "social science", "social problems", "social conditions", "socialis", "communis", "feminis", "democracy", "democratie ", "democracia", "democrazia", "demokrati", "democratic party", "finance", "| management ", "personnel management", "industrial management", "time management",
         "anthropolog", "current affairs", "politik", "politiq", "wirtschaft", "recht ", "droit ", "derecho ", "diritto " },
-    { "science", SERIOUS, "science ", "sciences ", "physics ", "sci phys ", "chemi", "mathemati", "sci math ", "astronom", "biolog", "medicine ", "medical", "geolog", "evolution", "anatomy ", "physiolog", "quantum", "genetic",
+    { "science", SERIOUS, "science ", "sciences ", "physics ", "sci phys ", "chemis", "chemic", "chemie ", "mathemati", "sci math ", "astronom", "biolog", "medicine ", "medical", "geolog", "evolution", "anatomy ", "physiolog", "quantum", "genetic",
         "wissenschaft", "naturwissenschaft", "medizin", "physik ", "physique ", "chimi", "medecine ", "ciencia", "fisica ", "quimica ", "matemati", "medicina ", "scienz" },
-    { "art", SERIOUS, "art ", "arts ", "painting", "painters ", "architect", "photograph", "design ", "sculpt", "cinema", "motion picture", "kunst", "architekt", "fotogra", "peinture", "arte ", "pintura" },
+    { "art", SERIOUS, "art ", "arts ", "painting", "painters ", "architect", "photograph", "| design ", "graphic design", "interior design", "fashion design", "sculpt", "cinema", "motion picture", "kunst", "architekt", "fotogra", "peinture", "arte ", "pintura" },
     { "history", "histor", "antiquities", "archaeolog", "civilization ", "geschichte ", "histoire ", "storia ", "storico ", "storici " },
 }
 
@@ -55,9 +60,19 @@ local WITHOUT_ACCENTS = "aaaaaaaceeeeiiiidnooooo ouuuuyts" .. "aaaaaaaceeeeiiiid
 
 -- "| small letters without accents or signs |"
 local function plain(text)
+    text = text:gsub("\226\128[\128-\191]", " ") -- dashes and curved quotation marks
     text = text:gsub("\195([\128-\191])", function(letter) local at = letter:byte() - 127; return WITHOUT_ACCENTS:sub(at, at) end)
     text = "| " .. text:lower():gsub("[^%w\128-\255]+", " ") .. " |"
     return (text:gsub(" +", " "):gsub(" non fiction ", " nonfiction "))
+end
+
+-- Libraries write people as "Andersen, H. C. (Hans Christian), 1805-1875 -- Travel", and what somebody is called tells nothing about the book.
+-- Some events look much the same: "Stalingrad, Battle of, Volgograd, Russia, 1942-1943".
+local function without_person(tag)
+    local name, rest = tag:match("^([^,]+, [%u\195].-), %d*%??(%-.*)$")
+    if not name or name:find("--", 1, true) then return tag end
+    for _, event in ipairs{ "War", "Battle", "Expedition" } do if name:find("%f[%w]" .. event .. "%f[%W]") then return tag end end
+    return rest
 end
 
 local function finds(tag, words, from)
@@ -80,7 +95,7 @@ end
 -- Returns nothing if no keyword tells: no symbol is better than a guessed one.
 function Kinds.of(keywords)
     local tags = {}
-    for tag in (keywords or ""):gmatch("[^\n;]+") do tags[#tags + 1] = tag end
+    for tag in (keywords or ""):gmatch("[^\n;]+") do tags[#tags + 1] = without_person(tag) end
     if #tags == 1 and tags[1]:find(",.*,") then -- a PDF has them all in one line
         local line = table.remove(tags)
         for tag in line:gmatch("[^,]+") do tags[#tags + 1] = tag end

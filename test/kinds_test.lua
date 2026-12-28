@@ -1,8 +1,15 @@
 local T = ...
 local Kinds = require("portolan/kinds")
 
--- Keywords as KOReader has them: one in each line. Every line of a list here is a book of its own.
-local function each(list) for _, row in ipairs(list) do T.equal(Kinds.of(row[1]), row[2], (row[1]:gsub("\n", " | "))) end end
+-- Keywords as KOReader has them: one in each line. Every line of a list here is a book of its own, and a failure names all the wrong ones.
+local function each(list)
+    local wrong = {}
+    for _, row in ipairs(list) do
+        local got = Kinds.of(row[1])
+        if got ~= row[2] then wrong[#wrong + 1] = ("%s: got %s, want %s"):format(row[1]:gsub("\n", " | "), tostring(got), tostring(row[2])) end
+    end
+    T.ok(#wrong == 0, "wrong kinds\n        " .. table.concat(wrong, "\n        "))
+end
 
 T.test("what publishers write into their books", function()
     each{ { "FICTION / Mystery & Detective / Police Procedural", "crime" }, { "Fiction\nThrillers\nSuspense\nGeneral", "crime" }, { "FICTION / Science Fiction / Space Opera", "space" },
@@ -12,6 +19,106 @@ T.test("what publishers write into their books", function()
         { "BIOGRAPHY & AUTOBIOGRAPHY / Personal Memoirs", "lives" }, { "ART / History / General", "art" }, { "NATURE / Animals / Birds", "nature" }, { "SCIENCE / Physics / Quantum Theory", "science" },
         { "COMPUTERS / Programming / Games", "technology" }, { "TECHNOLOGY & ENGINEERING / Electrical", "technology" }, { "PHILOSOPHY / Movements / Existentialism", "thought" }, { "RELIGION / Buddhism / Zen", "thought" },
         { "POLITICAL SCIENCE / Political Ideologies / Democracy", "society" }, { "SOCIAL SCIENCE / Sociology / General", "society" }, { "BUSINESS & ECONOMICS / Finance", "society" }, { "LAW / Constitutional", "society" } }
+end)
+
+T.test("more headings of publishers, with the kind above each group", function()
+    local list = {}
+    local function group(kind, headings) for heading in headings:gmatch("[^\n]+") do list[#list + 1] = { heading:match("^%s*(.-)%s*$"), kind } end end
+    group("crime", [[FICTION / Thrillers / Espionage
+        FICTION / Thrillers / Military
+        FICTION / Mystery & Detective / Historical
+        FICTION / Mystery & Detective / Cozy / Cats & Dogs
+        FICTION / Crime
+        TRUE CRIME / Murder / Serial Killers]])
+    group("space", [[FICTION / Science Fiction / Alien Contact
+        FICTION / Science Fiction / Military
+        FICTION / Science Fiction / Space Exploration
+        FICTION / Dystopian
+        FICTION / Alternative History
+        YOUNG ADULT FICTION / Science Fiction / Time Travel]])
+    group("magic", [[FICTION / Fantasy / Dragons & Mythical Creatures
+        FICTION / Fairy Tales, Folk Tales, Legends & Mythology
+        JUVENILE FICTION / Fantasy & Magic]])
+    group("horror", [[FICTION / Ghost
+        FICTION / Gothic
+        FICTION / Occult & Supernatural]])
+    group("love", [[FICTION / Romance / Historical / Regency
+        FICTION / Romance / Paranormal / Vampires
+        FICTION / Romance / Western
+        YOUNG ADULT FICTION / Romance / Contemporary]])
+    group("adventure", [[FICTION / Sea Stories
+        JUVENILE FICTION / Action & Adventure / Pirates]])
+    group("history", [[HISTORY / Ancient / Rome
+        HISTORY / United States / 20th Century
+        HISTORY / Modern / 19th Century
+        HISTORY / Women]])
+    group("war", [[HISTORY / Wars & Conflicts / World War I
+        HISTORY / Military / Naval
+        HISTORY / United States / Civil War Period (1850-1877)
+        FICTION / War & Military
+        POLITICAL SCIENCE / Genocide & War Crimes]])
+    group("travel", [[TRAVEL / Special Interest / Hikes & Walks
+        TRAVEL / Europe / Italy]])
+    group("humour", [[HUMOR / Topic / Politics
+        FICTION / Satire
+        FICTION / Humorous / Black Humor]])
+    group("poetry", [[DRAMA / Shakespeare
+        PERFORMING ARTS / Theater / History & Criticism
+        MUSIC / Individual Composer & Musician]])
+    group("lives", [[BIOGRAPHY & AUTOBIOGRAPHY / Adventurers & Explorers
+        BIOGRAPHY & AUTOBIOGRAPHY / Science & Technology
+        BIOGRAPHY & AUTOBIOGRAPHY / Military
+        BIOGRAPHY & AUTOBIOGRAPHY / Music]])
+    group("art", [[PHOTOGRAPHY / Techniques / General
+        ARCHITECTURE / Buildings / Residential
+        DESIGN / Graphic Arts / Typography
+        PERFORMING ARTS / Film / Direction & Production]])
+    group("nature", [[GARDENING / Vegetables
+        PETS / Dogs / General
+        NATURE / Ecosystems & Habitats / Forests & Rainforests]])
+    group("science", [[SCIENCE / Life Sciences / Evolution
+        SCIENCE / Astronomy
+        MATHEMATICS / Statistics
+        MEDICAL / Neurology]])
+    group("technology", [[COMPUTERS / Artificial Intelligence / General
+        COMPUTERS / Software Development & Engineering / Project Management
+        TECHNOLOGY & ENGINEERING / Robotics]])
+    group("thought", [[PHILOSOPHY / Ethics & Moral Philosophy
+        PSYCHOLOGY / Cognitive Psychology & Cognition
+        SELF-HELP / Personal Growth / Success
+        BODY, MIND & SPIRIT / Supernatural (incl. Ghosts)
+        RELIGION / Christian Living / Spiritual Growth
+        BIBLES / New International Version / General]])
+    group("society", [[POLITICAL SCIENCE / Terrorism
+        POLITICAL SCIENCE / Law Enforcement
+        BUSINESS & ECONOMICS / Leadership
+        LAW / Criminal Law / General
+        SOCIAL SCIENCE / Criminology
+        SOCIAL SCIENCE / Feminism & Feminist Theory
+        SOCIAL SCIENCE / Popular Culture]])
+    group("children", [[JUVENILE FICTION / Social Themes / Friendship
+        JUVENILE NONFICTION / Concepts / Colors
+        YOUNG ADULT FICTION / Coming of Age]])
+    group(nil, [[FICTION / Literary
+        FICTION / Family Life / Siblings
+        FICTION / Medical
+        FICTION / Legal
+        FICTION / Christian / General
+        FICTION / Biographical
+        FICTION / Coming of Age
+        FICTION / World Literature / Japan
+        COMICS & GRAPHIC NOVELS / Superheroes
+        LITERARY COLLECTIONS / Essays
+        LITERARY CRITICISM / European / English, Irish, Scottish, Welsh
+        COOKING / Courses & Dishes / Bread
+        HEALTH & FITNESS / Diet & Nutrition / General
+        SPORTS & RECREATION / Baseball / General
+        CRAFTS & HOBBIES / Knitting
+        FAMILY & RELATIONSHIPS / Children with Special Needs
+        HOUSE & HOME / Do-It-Yourself / General
+        FOREIGN LANGUAGE STUDY / French
+        REFERENCE / Dictionaries]])
+    each(list)
 end)
 
 T.test("the subject headings of libraries, which the books of Project Gutenberg have", function()
@@ -41,7 +148,23 @@ end)
 T.test("words are read as a whole", function()
     each{ { "Warsaw (Poland)", nil }, { "Arthritis", nil }, { "Lawrence, D. H.", nil }, { "Lovecraft, H. P.", nil }, { "Spyri, Johanna", nil }, { "Star Wars", "space" }, { "Civilization, Western", "history" }, { "Western", "western" },
         { "English literature -- History and criticism", nil }, { "Computer science", "technology" }, { "Magic realism (Literature)", nil }, { "Architecture, Gothic", "art" },
+        { "Operating systems (Computers)", "technology" }, { "Operations research", nil }, { "Operas", "poetry" }, { "Crimea (Ukraine)", nil }, { "Crimean War, 1853-1856", "war" }, { "Chemins de fer", nil }, { "Dragonflies", nil },
+        { "Congo (Democratic Republic)", nil }, { "Hindu Kush Mountains (Afghanistan and Pakistan)", nil }, { "Forest management", nil }, { "Reinforced concrete -- Design and construction", nil }, { "United States. Army. American Expeditionary Forces", "war" },
         { "Romanticism -- Great Britain", nil }, { "Information retrieval", nil }, { "Imaginary wars and battles -- Fiction\nMartians -- Fiction", "space" }, { "Great Britain -- Antiquities, Roman", "history" }, { "Paranormal fiction, American", "horror" } }
+end)
+
+T.test("what only sounds like another kind", function()
+    each{ { "War on Terror, 2001-2009", "war" }, { "France -- History -- Reign of Terror, 1793-1794", "history" }, { "Terror", "horror" }, { "Cuentos de terror", "horror" }, { "Humour noir", "humour" }, { "Roman noir", "crime" }, { "FICTION / Noir", "crime" },
+        { "Outer space -- Exploration", "science" }, { "SCIENCE / Space Science / Space Exploration", "science" }, { "Outer space -- Exploration -- Fiction", "space" }, { "Voyages dans le temps", "space" }, { "Alternative histories (Fiction)", "space" },
+        { "War crimes", "war" }, { "HISTORY / Wars & Conflicts / World War II / Pacific Theater", "war" }, { "Ciencia militar", "war" }, { "Commedia dell'arte", "poetry" }, { "BIOGRAPHY & AUTOBIOGRAPHY / Criminals & Outlaws", "lives" }, { "BODY, MIND & SPIRIT / Witchcraft", "thought" },
+        { "Love in literature", nil }, { "LITERARY CRITICISM / Science Fiction & Fantasy", nil }, { "LITERARY CRITICISM / Mystery & Detective", nil }, { "LANGUAGE ARTS & DISCIPLINES / Linguistics / General", nil }, { "SPORTS & RECREATION / Martial Arts / General", nil }, { "FICTION / Magical Realism", nil },
+        { "Canada, Western -- Fiction", nil }, { "Fiction, Western", "western" }, { "Western -- Fiction", "western" }, { "Children -- Care and hygiene", nil }, { "Children’s stories", "children" }, { "Children", "children" } }
+end)
+
+T.test("the name of a person tells nothing", function()
+    each{ { "Andersen, H. C. (Hans Christian), 1805-1875", nil }, { "Liebermann, Max", nil }, { "Church, Frederick Edwin, 1826-1900", nil }, { "Love, John, 1900-1970 -- Fiction", nil }, { "Garden, Mary, 1874-1967 -- Biography", "lives" },
+        { "Shakespeare, William, 1564-1616 -- Tragedies", "poetry" }, { "World War, 1914-1918", "war" }, { "Stalingrad, Battle of, Volgograd, Russia, 1942-1943", "war" }, { "Indians of North America -- Wars, Western, 1866-1895", "war" },
+        { "Punic War, 2nd, 218-201 B.C.", "war" }, { "First Coalition, War of the, 1792-1797", "war" }, { "Germany, history, 1933-1945", "history" }, { "Portola's Expedition, Calif., 1769-1770", "travel" }, { "Warren, Robert Penn, 1905-1989 -- Poetry", "poetry" } }
 end)
 
 T.test("most of the tags decide, and among equals the one that the book names first", function()
@@ -58,7 +181,7 @@ T.test("who a book is for is only told when nothing tells what it is", function(
 end)
 
 T.test("a PDF has all its keywords in one line", function()
-    each{ { "crime, London, murder, war", "crime" }, { "physics; quantum mechanics; war", "science" }, { "Voyages, Imaginary", "adventure" } }
+    each{ { "crime, London, murder, war", "crime" }, { "physics; quantum mechanics; war", "science" }, { "Voyages, Imaginary", "adventure" }, { "crime, World War I, soldiers", "war" } }
 end)
 
 T.test("every kind has a name, and Kinds.of gives no other", function()
