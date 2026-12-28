@@ -113,6 +113,14 @@ test("a book without a title is called like its file", () => {
   assert.deepEqual(seen(read(line("", "2026-12-16T21:00", HOUR, 0, 5000, { path: null }))), {});
 });
 
+test("the lines that CrossPoint 2.1.0 wrote itself, on two evenings in an emulated X3", () => { // all others here are made after its source code
+  const text = `{"doc":"3aace9e9635f97b0ace91bbcb976b3ff","start":1798317016,"secs":333,"tz":0,"from":0,"to":5000,"title":"The Lamp","path":"/The Lamp - Ada Keeper.epub","clk":1}
+{"doc":"3aace9e9635f97b0ace91bbcb976b3ff","start":1798404315,"secs":288,"tz":0,"from":0,"to":5000,"title":"The Lamp","path":"/The Lamp - Ada Keeper.epub","clk":1}
+`, before = process.env.TZ;
+  try { process.env.TZ = "UTC"; assert.deepEqual([...booksFromCrossPoint(text, NOW).years], [["2026", [{ title: "The Lamp", author: "Ada Keeper", pages: 9, status: "reading", read: 0.5, on: [20261226, 20261227] }]]]); }
+  finally { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; }
+});
+
 test("other files are left to the others", () => {
   for (const text of ["", "Title,Author\nEmma,Jane Austen\n", '{"timeline":[]}', '{"doc":"short","start":1}\n', "[1]\n{}\n"]) assert.equal(booksFromCrossPoint(text, NOW), null);
   assert.equal(booksFromCrossPoint(line("Emma", "2001-12-16T21:00", HOUR, 0, 5000), NOW).years.size, 0); // the right file, but nothing in it

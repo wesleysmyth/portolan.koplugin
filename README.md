@@ -13,8 +13,8 @@ Plain files, no build step and no packages:
 - `zip.js`: opens single files in a zip file
 - `kindle.js`: reads the `Kindle.zip` that Amazon sends to people who request their data. It opens the tables with reading sessions, finished books, authors and documents sent to the Kindle, nothing else. Checked against one real table of sessions with an independent program, and against what others wrote about the rest. Nobody has told us yet how a complete one went, so [please do](https://github.com/wesleysmyth/portolan.koplugin/issues), but don't attach the file: it says a lot about you
 - `libby.js`: reads the timeline of the library app Libby. A loan counts as a book on the day it was returned or ran out. Written after one real export and what others wrote about theirs, because Libby doesn't describe the file
-- `crosspoint.js`: reads `reading_sessions.jsonl`, which [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) writes since 2.1.0. Written after its source code, not yet tried with a real one
-- `bmp.js`: writes the sleep picture for CrossPoint, in the four greys of the panel. Checked with CrossPoint’s own code for opening pictures, not yet on a real reader
+- `crosspoint.js`: reads `reading_sessions.jsonl`, which [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) writes since 2.1.0. Written after its source code. Version 2.1.0 itself wrote the lines of one test, in an emulator. Not yet tried with the file of a real reader
+- `bmp.js`: writes the sleep picture for CrossPoint, in the four greys of the panel. Checked with CrossPoint’s own code for opening pictures, and point for point on the screens of an emulated X3 and X4, not yet on a real reader
 - `goodreads/`, `kindle/`, `kobo/`, `libby/`, `storygraph/`: guides for people who look for their year in review. No scripts in them. Their titles name the year, so they need a new one each December
 - `xteink/`: a guide to the sleep picture
 - `picture.js`: puts drawing and letters together
