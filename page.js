@@ -31,6 +31,7 @@ let turn = 0, made = {}; // for what the picture on the screen was painted
 let ready = null; // the picture as a file: Safari only shares what is there when the button is pressed
 async function redraw() {
   const mine = ++turn, list = books.filter((b) => b.title.trim());
+  $("list").classList.toggle("genres", $("kinds").checked); // shows the menus
   $("save").disabled = $("link").disabled = $("share").disabled = !list.length; $("paper").classList.toggle("old", !list.length);
   if (!list.length) { $("done").textContent = "The first book makes the first island."; return; }
   $("wait").hidden = false;
@@ -44,7 +45,7 @@ async function redraw() {
   ready = null;
   if (!trouble && !$("share").hidden) prepare().catch(() => {});
   const fit = shown < list.length ? `Only the last ${shown} books fit on this size. A4 has the most room.` : "";
-  const none = chosen.kinds && !guest && !list.some((b) => b.kind) ? "No book here has a genre yet. Choose one in the list." : ""; // a guest sees no list
+  const none = !chosen.kinds || list.some((b) => b.kind) ? "" : guest ? "This link says nothing about genres, so there are no symbols." : "No book here has a genre yet. Choose one in the list, or open an export with your shelves or tags.";
   $("done").textContent = trouble || [fit, none].filter(Boolean).join(" ");
 }
 let soon;
@@ -61,10 +62,9 @@ function field(book, key, label, more = {}) {
   input.addEventListener("input", () => { book[key] = key === "pages" ? Math.max(0, Math.min(99999, parseInt(input.value, 10) || 0)) : input.value; changed(); });
   return input;
 }
-function genre(book) { // hidden by the style sheet unless symbols are wanted
+function genre(book) { // the style sheet shows it when symbols are wanted
   const menu = document.createElement("select");
   menu.className = "genre";
-  menu.setAttribute("aria-label", "Genre");
   menu.add(new Option("no genre", ""));
   for (const [kind, name] of Object.entries(KINDS).sort((a, b) => a[1].localeCompare(b[1], "en"))) menu.add(new Option(name, kind));
   menu.value = book.kind || "";
@@ -79,10 +79,12 @@ function row(book) {
   status.value = book.status;
   status.addEventListener("change", () => { book.status = status.value; changed(0); });
   Object.assign(gone, { type: "button", className: "gone", textContent: "×", title: "Remove" });
-  gone.setAttribute("aria-label", `Remove ${book.title || "this book"}`);
   gone.addEventListener("click", () => { books.splice(books.indexOf(book), 1); const next = li.nextElementSibling || li.previousElementSibling; li.remove(); (next ? next.querySelector(".gone") : $("add")).focus(); changed(0); });
   sub.append(field(book, "author", "Author", { maxLength: 120 }), status);
-  li.append(field(book, "title", "Title", { maxLength: 300 }), sub, field(book, "pages", "Pages", { type: "number", min: 0, max: 99999, inputMode: "numeric" }), gone, genre(book));
+  const title = field(book, "title", "Title", { maxLength: 300 }), menu = genre(book);
+  const call = () => { const it = book.title.trim() || "this book"; gone.setAttribute("aria-label", `Remove ${it}`); menu.setAttribute("aria-label", `Genre of ${it}`); }; // for a screen reader
+  title.addEventListener("input", call); call();
+  li.append(title, sub, field(book, "pages", "Pages", { type: "number", min: 0, max: 99999, inputMode: "numeric" }), gone, menu);
   return li;
 }
 function offer() { // the books without a date, the newest first
