@@ -161,6 +161,19 @@ T.test("what only sounds like another kind", function()
         { "Canada, Western -- Fiction", nil }, { "Fiction, Western", "western" }, { "Western -- Fiction", "western" }, { "Children -- Care and hygiene", nil }, { "Children’s stories", "children" }, { "Children", "children" } }
 end)
 
+T.test("what shops and readers write", function()
+    each{ { "Electronic books", nil }, { "Electronics", "technology" }, { "Ciencias sociales", "society" }, { "Sciences sociales", "society" }, { "Scienze sociali", "society" }, { "Sozialwissenschaften", "society" }, { "Sciences humaines", "society" },
+        { "Ciencias ocultas", "thought" }, { "Sciences occultes", "thought" }, { "Künstliche Intelligenz", "technology" }, { "Kunststoff", nil }, { "Kunst", "art" }, { "Kunstgeschichte", "art" }, { "Jugendstil", nil }, { "Jugendbuch", "children" },
+        { "Guerrero (Mexico)", nil }, { "Guerras napoleónicas", "war" }, { "Human nature", nil }, { "Naturaleza humana", nil }, { "Love of nature", nil }, { "Amor propio", nil }, { "The Art of Happiness", nil }, { "Arte de vivir", nil }, { "Art of War", "war" },
+        { "Battlestar Galactica", "space" }, { "Battles", "war" }, { "Culture wars", nil }, { "Tug of war", nil }, { "Trade war", "society" }, { "Wirtschaftskrimi", "crime" }, { "Psychothriller", "crime" } }
+end)
+
+T.test("a dramatic novel is no play, and a novel about musicians no song", function()
+    each{ { "Drama", "poetry" }, { "English drama -- Early modern", "poetry" }, { "Novela\nDrama", nil }, { "Narrativa\nDrama", nil }, { "Fiction\nFamily Saga\nDrama", nil }, { "Drama familiar", nil }, { "Family drama", nil }, { "Psychological Drama", nil },
+        { "Theater -- Fiction", nil }, { "Musicians -- Fiction\nMusic -- Fiction", nil }, { "Shakespeare, William, 1564-1616\nDrama\nTragedies\nFiction", "poetry" },
+        { "Fiction\nDrama\nPlays", "poetry" }, { "Operas -- Stories, plots, etc.", "poetry" }, { "Opera -- Fiction", nil } }
+end)
+
 T.test("the name of a person tells nothing", function()
     each{ { "Andersen, H. C. (Hans Christian), 1805-1875", nil }, { "Liebermann, Max", nil }, { "Church, Frederick Edwin, 1826-1900", nil }, { "Love, John, 1900-1970 -- Fiction", nil }, { "Garden, Mary, 1874-1967 -- Biography", "lives" },
         { "Shakespeare, William, 1564-1616 -- Tragedies", "poetry" }, { "World War, 1914-1918", "war" }, { "Stalingrad, Battle of, Volgograd, Russia, 1942-1943", "war" }, { "Indians of North America -- Wars, Western, 1866-1895", "war" },
@@ -173,7 +186,7 @@ end)
 
 T.test("a novel about scholars or judges is none of their books", function()
     each{ { "Social classes -- Fiction\nEngland -- Social life and customs -- Fiction", nil }, { "Autobiographical fiction", nil }, { "Clergy -- Fiction\nReligious fiction", nil }, { "Scientists -- Fiction\nPhysics", nil },
-        { "Politicians -- Fiction\nLove stories", "love" }, { "Novel\nPhilosophy", nil }, { "Nonfiction\nBiography", "lives" }, { "Non-Fiction\nPhilosophy", "thought" } }
+        { "Politicians -- Fiction\nLove stories", "love" }, { "Novel\nPhilosophy", nil }, { "Narrativa\nReligión", nil }, { "Belletristik\nPolitik", nil }, { "Nonfiction\nBiography", "lives" }, { "Non-Fiction\nPhilosophy", "thought" } }
 end)
 
 T.test("who a book is for is only told when nothing tells what it is", function()
