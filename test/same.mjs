@@ -5,6 +5,7 @@ import { kindOf } from "../kinds.js";
 const folder = process.argv[2], { charts, islands, titles, keywords } = JSON.parse(readFileSync(folder + "/index.json", "utf8"));
 const measure = (text, px) => { let n = 0; for (const c of text) n += Buffer.byteLength(c) > 2 ? 1 : 0.5; return n * px; };
 let bad = 0;
+const drawn = new Set(); // the kinds whose emblem is on some chart
 const { abs } = Math, check = (ok, what) => { if (!ok) bad++; console.log((ok ? "same  " : "OTHER ") + what); };
 for (const c of charts) {
   if (!/^[\w-]+$/.test(c.name)) throw new Error("strange name");
@@ -15,8 +16,13 @@ for (const c of charts) {
   let dots = c.dots.length ? `; ${c.dots.flat().length} dots at sea` : "";
   const leg = c.dots.findIndex((l, i) => l.length !== map.route[i].length || l.some(([x, y], k) => abs(x - map.route[i][k][0]) + abs(y - map.route[i][k][1]) > 1e-6));
   if (leg >= 0) { const k = c.dots[leg].findIndex(([x, y], k) => !map.route[leg][k] || abs(x - map.route[leg][k][0]) + abs(y - map.route[leg][k][1]) > 1e-6); dots += `, leg ${leg + 1} is another from dot ${k + 1} on: ${c.dots[leg][k]} here ${map.route[leg][k]}`; }
-  check(want.length === map.px.length && points === 0 && texts, `${c.name}: ${points} of ${want.length} points differ, by ${worst} at most; texts ${texts ? "same" : "DIFFER"}${dots}; ${ms.toFixed(0)} ms`);
+  const numbers = (e, book) => [book, e.x, e.y, e.size, ...e.box], theirs = c.emblems.map((e) => numbers(e, e.book)), mine = map.emblems.map((e) => numbers(e, c.sheet.books.indexOf(e.book)));
+  const emblems = theirs.length === mine.length && theirs.every((e, i) => e.every((v, k) => abs(v - mine[i][k]) < 1e-6));
+  for (const e of map.emblems) drawn.add(e.book.kind);
+  if (c.sheet.books.some((b) => b.kind)) dots += `; emblems ${emblems ? `same, ${mine.length} for ${c.sheet.books.length} books` : `DIFFER: ${theirs.length} there, ${mine.length} here`}`;
+  check(want.length === map.px.length && points === 0 && texts && emblems, `${c.name}: ${points} of ${want.length} points differ, by ${worst} at most; texts ${texts ? "same" : "DIFFER"}${dots}; ${ms.toFixed(0)} ms`);
 }
+check(drawn.size === 20, `${drawn.size} of 20 kinds have their emblem on some chart`);
 const coast = islands.filter(([t, a, mark]) => markOf(isleOf(t, a), false) !== mark), way = islands.filter(([t, a, , mark]) => markOf(isleOf(t, a)) !== mark);
 check(coast.length === 0, `${islands.length - coast.length} of ${islands.length} coasts` + (coast.length ? ", first: " + JSON.stringify(coast[0]) : ""));
 check(way.length <= islands.length / 100, `${islands.length - way.length} of ${islands.length} ways across (a few may differ: sin and cos end in another digit)`);

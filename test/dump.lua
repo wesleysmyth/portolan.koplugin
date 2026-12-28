@@ -3,7 +3,7 @@
 package.path = "./?.lua;" .. package.path
 local ffi = require("ffi")
 local Chart, Dice, Isle, Title = require("portolan/chart"), require("portolan/dice"), require("portolan/isle"), require("portolan/title")
-local Logbook, Sample = require("portolan/logbook"), require("portolan/sample")
+local Logbook, Sample, Kinds = require("portolan/logbook"), require("portolan/sample"), require("portolan/kinds")
 local out = arg[1]
 
 local function measure(text, px)
@@ -43,15 +43,16 @@ local function keep(name, s, w, h)
     local map = Chart.draw{ sheet = s, w = w, h = h, measure = measure }
     local f = assert(io.open(out .. "/" .. name .. ".grey", "wb"))
     f:write(ffi.string(map.ink.px, w * h)); f:close()
-    local plain, place, dots = {}, {}, {}
+    local plain, place, dots, emblems = {}, {}, {}, {}
     for k, v in pairs(s) do plain[k] = v end
+    for i, b in ipairs(s.books) do place[b] = i - 1 end
+    for i, e in ipairs(map.emblems) do emblems[i] = { book = place[e.book], x = e.x, y = e.y, size = e.size, box = e.box } end
     if s.route then -- the same books again, so their places in the list are enough
-        for i, b in ipairs(s.books) do place[b] = i - 1 end
         plain.route = {}
         for i, b in ipairs(s.route) do plain.route[i] = place[b] end
         for i, leg in ipairs(map.route) do dots[i] = leg.dots end
     end
-    index[#index + 1] = { name = name, w = w, h = h, sheet = plain, texts = map.texts, dots = dots }
+    index[#index + 1] = { name = name, w = w, h = h, sheet = plain, texts = map.texts, dots = dots, emblems = emblems }
 end
 for i, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 15, 758, 1024 }, { 15, 1264, 1680 }, { 32, 1264, 1680 }, { 15, 1680, 1264 }, { 22, 600, 800 }, { 9, 1080, 2160 } } do
     keep(("b%d-%dx%d"):format(c[1], c[2], c[3]), sheet(c[1], i), c[2], c[3])
@@ -76,6 +77,18 @@ end
 keep("route-sample", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, false, true)[1], 1264, 1680)
 keep("route-sample-by-author", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, true, true)[1], 758, 1024)
 
+local names = {}
+for kind in pairs(Kinds.names) do names[#names + 1] = kind end
+table.sort(names)
+for i, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 9, 1080, 2160 }, { 15, 1680, 1264 }, { 22, 600, 800 }, { 32, 1264, 1680 }, { 15, 1264, 1680, "route" }, { 32, 758, 1024, "route" } } do
+    local s = sheet(c[1], 40 + i)
+    for k, b in ipairs(s.books) do if k % 7 ~= 3 then b.kind = names[(k + 3 * i) % #names + 1] end end -- some books have none
+    s.route = c[4] and s.books
+    keep(("kinds-%sb%d-%dx%d"):format(c[4] and "route-" or "", c[1], c[2], c[3]), s, c[2], c[3])
+end
+keep("kinds-sample", Logbook.sheets(Logbook.books(Sample.tables(2026, true)), 32)[1], 1264, 1680)
+keep("kinds-sample-small", Logbook.sheets(Logbook.books(Sample.tables(2026, true)), 32, true, true)[1], 600, 800)
+
 local bit = require("bit")
 local function coast(shape)
     local text = { shape.land }
@@ -95,7 +108,6 @@ for _, t in ipairs{ "Dune (Dune, #1)", "A - B", "Frank Herbert - Dune", "Dune - 
     end
 end
 -- Whatever the plugin's own test asks about kinds, so that its new lines are compared without anybody copying them.
-local Kinds = require("portolan/kinds")
 local keywords, of = {}, Kinds.of
 function Kinds.of(k)
     keywords[#keywords + 1] = { keywords = k, kind = of(k) }

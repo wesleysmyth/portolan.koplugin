@@ -1,7 +1,9 @@
 // Portolan's drawing, the same as in the KOReader plugin: a book gets the same island here and on an e-reader.
-// A port of portolan/{dice,contour,ink,isle,layout,title,stamps,chart}.lua. test/same.mjs compares the two, point for point.
+// A port of portolan/{dice,contour,ink,isle,layout,title,stamps,chart}.lua, and emblems.js of emblems.lua. test/same.mjs compares the two, point for point.
 // The order of the dice must never change, or somebody's islands change with it.
 // Only sin and cos differ in the last digit from one machine to the next. For one book in some hundreds that moves the way across a little.
+import { EMBLEMS } from "./emblems.js";
+
 const { floor, ceil, max, min, sqrt, abs, sin, cos, PI: pi } = Math;
 const pow = Math.pow;
 const mod = (a, b) => a - floor(a / b) * b; // Lua's %, which never goes below zero for a positive b
@@ -868,6 +870,8 @@ function drawWay(ink, isle, u) {
   for (let k = 1; k <= weeks + days; k++) { const [x, y] = at(book.read * k / (weeks + days + 1)); Stamps.tent(ink, x, y + 1.5 * v, (k <= weeks ? 4.8 : 3.1) * v, v); }
   Stamps[mark.stamp](ink, mark.x, mark.y, mark.size, v);
 }
+// How far a point lies outside a box.
+const beyond = (box, x, y) => sqrt(sq(max(0, box[0] - x, x - box[2])) + sq(max(0, box[1] - y, y - box[3])));
 // ---- the way over the sea from one book to the next ----
 const LAND = 400, WRITTEN = 45, OFFING = 13, SHY = 0.22; // what a step costs that should not be taken, where one over the open sea costs 1; closer to the shore than OFFING, each point of nearness adds SHY
 function newQueue() { // gives back first whatever was put in with the smallest number, among equals in the same order as the plugin
@@ -949,7 +953,7 @@ function drawRoute(ink, map, isles, route, u) {
   const legs = [], all = isles.map((isle) => place(isle, 0)); // the ways through the books begin there, with a dot of their own
   const marks = isles.filter((isle) => isle.shape).flatMap((isle) => lastMark(isle, u).boxes); // of a book barely begun, the flag flies over the water
   const free = (x, y) => map.ownerAt(x, y) === 0 && !map.quietAt(x, y) && map.farAt(x, y) >= 3 * u && !all.some((p) => sq(p[0] - x) + sq(p[1] - y) < sq(5 * u))
-    && !marks.some((b) => sqrt(sq(max(0, b[0] - x, x - b[2])) + sq(max(0, b[1] - y, y - b[3]))) < 4.5 * u);
+    && !marks.some((b) => beyond(b, x, y) < 4.5 * u);
   for (let i = 1; i < route.length; i++) {
     const number = numbers.get(route[i - 1]), here = isles[number - 1], there = isles[numbers.get(route[i]) - 1];
     const way = find(place(here, here.book.read), place(there, 0), here.shape ? number : 0);
@@ -967,6 +971,48 @@ function drawRoute(ink, map, isles, route, u) {
     legs.push(dots);
   }
   return legs;
+}
+// A place for the emblem of each book whose kind is known: in open water beside its name or else below it, and always much closer to that name than to any other.
+// Nothing makes room for an emblem. Where there is no such place, the book goes without.
+function findBerths(map, isles, boxes, edge, look, w, h) {
+  const { u } = look, size = look.px * (isles.length > 16 ? 1.45 : 1.62), taken = [...boxes], found = [];
+  const water = 2 * u; // at least so much of it lies between an emblem and anything else
+  const openWater = (b) => {
+    for (let y = b[1]; y <= b[3] + map.step; y += map.step) for (let x = b[0]; x <= b[2] + map.step; x += map.step) {
+      const px = min(x, b[2]), py = min(y, b[3]);
+      if (map.ownerAt(px, py) !== 0 || map.farAt(px, py) < 3 * u + 0.71 * map.step) return false; // the shore may be nearer to the point than to the middle of its cell
+    }
+    return true;
+  };
+  const fits = (b, isle) => {
+    if (b[0] < edge || b[1] < edge || b[2] > w - 1 - edge || b[3] > h - 1 - edge) return false;
+    if (taken.some((o) => b[0] < o[2] + water && b[2] > o[0] - water && b[1] < o[3] + water && b[3] > o[1] - water)) return false;
+    const x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2, own = beyond(isle.name, x, y);
+    return !isles.some((other) => other !== isle && beyond(other.name, x, y) < 1.7 * own) && openWater(b);
+  };
+  for (const isle of isles) {
+    const name = isle.name, emblem = EMBLEMS[isle.book.kind];
+    if (!emblem) continue;
+    const around = emblem(null, 0, 0, size); // its box, if it stood at 0, 0
+    const moored = (x, y) => {
+      x = floor(x + 0.5); y = floor(y + 0.5);
+      const box = [x + around[0], y + around[1], x + around[2], y + around[3]];
+      if (!fits(box, isle)) return false;
+      found.push({ book: isle.book, x, y, size, box });
+      taken.push(box);
+      return true;
+    };
+    const moor = () => {
+      const level = (name[1] + name[3] - around[1] - around[3]) / 2;
+      for (let further = 0; further <= 0.45; further += 0.15) for (const lower of [0, 0.2, 0.4, -0.2]) {
+        const gap = (0.2 + further) * size, y = level + lower * size;
+        if (moored(name[0] - gap - around[2], y) || moored(name[2] + gap - around[0], y)) return;
+      }
+      for (const aside of [0, -0.25, 0.25]) if (moored((name[0] + name[2]) / 2 + aside * (name[2] - name[0]), name[3] + water + 0.6 - around[1])) return;
+    };
+    moor();
+  }
+  return found;
 }
 function findCreatures(map, boxes, w, h, margin, largest, u, roll) {
   const kinds = [], found = [], edge = margin * 0.8, stride = 3 * map.step;
@@ -995,7 +1041,7 @@ function findCreatures(map, boxes, w, h, margin, largest, u, roll) {
 }
 
 // sheet: { year, part, parts, pages, days, books: [{ title, author, pages, read, days, status, current }] }, pages and days may be null. together: an author's books are neighbours.
-// route: the same books in the order of reading, for a dotted line over the sea from each to the next.
+// route: the same books in the order of reading, for a dotted line over the sea from each to the next. A book that has a kind, one of KINDS, gets an emblem where there is room.
 // measure(text, px, style) gives the width of a text. Returns the grey points and, apart from them, the texts.
 export function draw(sheet, w, h, measure) {
   const u = unit(w, h, sheet.books.length), [ink, margin] = frame(w, h, u), { items, scale, places, plate, lines: texts, look } = planSheet(sheet, w, h, margin, u, measure);
@@ -1014,6 +1060,7 @@ export function draw(sheet, w, h, measure) {
     item.lines.forEach((text, k) => texts.push({ text, x: floor(nx + 0.5), y: floor(ny + k * look.px * 1.18 + 0.5), px: look.px, style: "name" }));
     const name = [nx - item.nameW / 2 - 2 * u, ny - 1 * u, nx + item.nameW / 2 + 2 * u, ny + item.nameH];
     names.push(name); boxes.push(name);
+    isle.name = name;
     if (item.shape) {
       const s = item.shape, read = item.book.read;
       isle.known = (x, y) => read >= 1 || s.along((x - isle.x) / isle.scale, (y - isle.y) / isle.scale) <= read;
@@ -1033,7 +1080,9 @@ export function draw(sheet, w, h, measure) {
   names.push([compass.x - compass.r, compass.y - compass.r * 1.2, compass.x + compass.r, compass.y + compass.r]);
   const map = survey(isles, names, w, h, margin, u), roll = dice(hash(sheet.year + sheet.part));
   const creatures = findCreatures(map, boxes, w, h, margin, look.creature, u, roll);
-  for (const c of creatures) map.hush(c.box);
+  for (const c of creatures) { map.hush(c.box); boxes.push(c.box); }
+  const emblems = findBerths(map, isles, boxes, margin * 0.8, look, w, h);
+  for (const e of emblems) map.hush([e.box[0] - 1.5 * u, e.box[1] - 1.5 * u, e.box[2] + 1.5 * u, e.box[3] + 1.5 * u]);
   drawWinds(ink, map, compass, margin, u);
   drawRipples(ink, map, u, roll);
   const route = sheet.route ? drawRoute(ink, map, isles, sheet.route, u) : [];
@@ -1043,7 +1092,8 @@ export function draw(sheet, w, h, measure) {
   });
   if (ship) Stamps.ship(ink, ship.x, ship.y, ship.size, u, ship.bow);
   for (const c of creatures) Stamps[c.name](ink, c.x, c.y, c.size, u);
+  for (const e of emblems) EMBLEMS[e.book.kind](ink, e.x, e.y, e.size);
   Stamps.compass(ink, compass.x, compass.y, compass.r, u);
   Stamps.plate(ink, plate[0], plate[1], plate[2], plate[3], u);
-  return { w, h, px: ink.px, texts, isles, route, margin };
+  return { w, h, px: ink.px, texts, isles, route, emblems, margin };
 }
