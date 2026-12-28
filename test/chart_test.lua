@@ -3,6 +3,7 @@ local ffi = require("ffi")
 local Chart = require("portolan/chart")
 local Dice = require("portolan/dice")
 local Kinds = require("portolan/kinds")
+local Stamps = require("portolan/stamps")
 
 local function measure(text, px)
     local n = 0
@@ -256,6 +257,31 @@ T.test("every dot of the route lies in open water, clear of the ship and the com
             all[#all + 1] = p
         end end
     end)
+end)
+
+T.test("no dot of the route touches the flag or the cross in a book, even where it stands right behind the shore", function()
+    local marks, flag, cross = {}, Stamps.flag, Stamps.cross
+    function Stamps.flag(ink, x, y, size, v)
+        marks[#marks + 1] = { x - 0.7 * v, y - 1.5 * size, x + 0.7 * v, y } -- the pole
+        marks[#marks + 1] = { x, y - 1.5 * size, x + size, y - 0.8 * size }
+        flag(ink, x, y, size, v)
+    end
+    function Stamps.cross(ink, x, y, size, v) marks[#marks + 1] = { x - size, y - size, x + size, y + size }; cross(ink, x, y, size, v) end
+    local touched, dots = {}, 0
+    for seed = 1, 8 do
+        local s = routed(sheet(15, seed))
+        for i, book in ipairs(s.books) do if i % 3 ~= 0 then book.status, book.read = "reading", 0.01 * (i % 5) end end
+        marks = {}
+        for _, leg in ipairs(draw(s, 758, 1024).route) do
+            T.ok(#leg.dots > 0, ("seed %d: nothing to see between %s and %s"):format(seed, leg.from.title, leg.to.title))
+            for _, p in ipairs(leg.dots) do
+                dots = dots + 1
+                for _, mark in ipairs(marks) do if outside(mark, p) < 1.15 then touched[#touched + 1] = ("seed %d at %d, %d"):format(seed, p[1], p[2]) break end end
+            end
+        end
+    end
+    Stamps.flag, Stamps.cross = flag, cross
+    T.ok(#touched == 0, ("%d of %d dots: %s"):format(#touched, dots, table.concat(touched, "; ")))
 end)
 
 -- Visits every chart with emblems, and tells how large its marks are.

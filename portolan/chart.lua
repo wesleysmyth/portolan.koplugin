@@ -390,10 +390,20 @@ local function draw_land(ink, map, isle, n, u, pause)
     end
 end
 
+-- Where the way through a book ends: a cross if it was finished, else a flag. A large island gets larger marks, by v. The boxes are what is black in them: the cross, or pole and cloth.
+local function last_mark(isle, u)
+    local v, done = u * max(1, min(1.6, isle.scale / (95 * u))), isle.book.status == "complete"
+    local x, y = isle.shape.at(isle.book.read)
+    x, y = isle.x + x * isle.scale, isle.y + y * isle.scale
+    local size = (done and 4.6 or 9) * v
+    return { stamp = done and Stamps.cross or Stamps.flag, x = x, y = y, size = size, v = v,
+        boxes = done and { { x - size, y - size, x + size, y + size } } or { { x, y - 1.5 * size, x, y }, { x, y - 1.5 * size, x + size, y - 0.8 * size } } }
+end
+
 -- The way through the book: a dotted line, a small tent for a day, a large one for a week, and how it ended.
 local function draw_way(ink, isle, u)
-    local s, book, scale = isle.shape, isle.book, isle.scale
-    local v = u * max(1, min(1.6, scale / (95 * u))) -- a large island gets larger marks
+    local s, book, scale, mark = isle.shape, isle.book, isle.scale, last_mark(isle, u)
+    local v = mark.v
     local function at(t) local x, y = s.at(t); return isle.x + x * scale, isle.y + y * scale end
     local long, px, py = 0, at(0)
     for k = 1, 60 do
@@ -412,14 +422,19 @@ local function draw_way(ink, isle, u)
         local x, y = at(book.read * k / (weeks + days + 1))
         Stamps.tent(ink, x, y + 1.5 * v, (k <= weeks and 4.8 or 3.1) * v, v)
     end
-    local ex, ey = at(book.read)
-    if book.status == "complete" then Stamps.cross(ink, ex, ey, 4.6 * v, v) else Stamps.flag(ink, ex, ey, 9 * v, v) end
+    mark.stamp(ink, mark.x, mark.y, mark.size, v)
 end
+
+-- How far a point lies outside a box.
+local function beyond(box, x, y) return sqrt(max(0, box[1] - x, x - box[3]) ^ 2 + max(0, box[2] - y, y - box[4]) ^ 2) end
 
 -- The way over the sea from book to book: from the cross in the one to the landing place of the next. Returns its legs, each with the places of its dots.
 local function draw_route(ink, map, isles, route, u, pause)
-    local find, isle_of, all, legs = Voyage.pilot(map, u, pause), {}, {}, {}
-    for n, isle in ipairs(isles) do isle_of[isle.book], isle.number = isle, n end
+    local find, isle_of, all, marks, legs = Voyage.pilot(map, u, pause), {}, {}, {}, {}
+    for n, isle in ipairs(isles) do
+        isle_of[isle.book], isle.number = isle, n
+        for _, box in ipairs(isle.shape and last_mark(isle, u).boxes or {}) do marks[#marks + 1] = box end -- of a book barely begun, the flag flies over the water
+    end
     local function place(isle, t)
         if not isle.shape then return { isle.x, isle.y } end
         local x, y = isle.shape.at(t)
@@ -428,6 +443,7 @@ local function draw_route(ink, map, isles, route, u, pause)
     local function free(x, y)
         if map.owner_at(x, y) ~= 0 or map.quiet_at(x, y) or map.far_at(x, y) < 3 * u then return false end
         for _, p in ipairs(all) do if (p[1] - x) ^ 2 + (p[2] - y) ^ 2 < (5 * u) ^ 2 then return false end end
+        for _, box in ipairs(marks) do if beyond(box, x, y) < 4.5 * u then return false end end
         return true
     end
     for i, isle in ipairs(isles) do all[i] = place(isle, 0) end -- the ways through the books begin there, with a dot of their own
@@ -455,9 +471,6 @@ local function draw_route(ink, map, isles, route, u, pause)
     end
     return legs
 end
-
--- How far a point lies outside a box.
-local function beyond(box, x, y) return sqrt(max(0, box[1] - x, x - box[3]) ^ 2 + max(0, box[2] - y, y - box[4]) ^ 2) end
 
 -- A place for the emblem of each book whose kind is known: in open water beside its name or else below it, and always much closer to that name than to any other.
 -- Nothing makes room for an emblem. Where there is no such place, the book goes without.
