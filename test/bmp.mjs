@@ -3,7 +3,7 @@ import test from "node:test";
 import { bmpOf } from "../bmp.js";
 
 // Opens a file the way the reader does: https://github.com/crosspoint-reader/crosspoint-reader/blob/2.1.0/lib/GfxRenderer/Bitmap.cpp
-// `plain`: every colour in the table is one of the four greys of the panel. Only then it draws the picture as it is, otherwise it scatters dots.
+// `plain`: every colour in the table is one of the four greys of the panel. Then it draws the picture as it is, without looking for dots to scatter.
 function open(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length), long = (at) => view.getInt32(at, true), short = (at) => view.getUint16(at, true);
   assert.equal(String.fromCharCode(bytes[0], bytes[1]), "BM");

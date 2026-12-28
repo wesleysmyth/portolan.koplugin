@@ -1,5 +1,5 @@
-// Writes the sleep picture for pocket readers with CrossPoint. Their panel has four greys. A picture in its size, whose table of colours holds nothing
-// but these four, is drawn as it is. Any other gets dots instead of greys, and a thin coast is lost in them: https://github.com/crosspoint-reader/crosspoint-reader/blob/2.1.0/lib/GfxRenderer/Bitmap.cpp
+// Writes the sleep picture for pocket readers with CrossPoint. Their panel has four greys. A picture in its size that holds nothing but these four
+// is drawn as it is. One with more greys gets scattered dots instead, and two thirds of the points in the palest coasts are lost: https://github.com/crosspoint-reader/crosspoint-reader/blob/2.1.0/lib/GfxRenderer/Bitmap.cpp
 const HEAD = 54, TABLE = 1024;
 const inFour = (grey) => (grey < 43 ? 0 : grey < 128 ? 85 : grey < 232 ? 170 : 255); // a hairline is nearly as pale as the paper, so only the palest greys become paper
 
