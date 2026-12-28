@@ -43,7 +43,15 @@ local function keep(name, s, w, h)
     local map = Chart.draw{ sheet = s, w = w, h = h, measure = measure }
     local f = assert(io.open(out .. "/" .. name .. ".grey", "wb"))
     f:write(ffi.string(map.ink.px, w * h)); f:close()
-    index[#index + 1] = { name = name, w = w, h = h, sheet = s, texts = map.texts }
+    local plain, place, dots = {}, {}, {}
+    for k, v in pairs(s) do plain[k] = v end
+    if s.route then -- the same books again, so their places in the list are enough
+        for i, b in ipairs(s.books) do place[b] = i - 1 end
+        plain.route = {}
+        for i, b in ipairs(s.route) do plain.route[i] = place[b] end
+        for i, leg in ipairs(map.route) do dots[i] = leg.dots end
+    end
+    index[#index + 1] = { name = name, w = w, h = h, sheet = plain, texts = map.texts, dots = dots }
 end
 for i, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 15, 758, 1024 }, { 15, 1264, 1680 }, { 32, 1264, 1680 }, { 15, 1680, 1264 }, { 22, 600, 800 }, { 9, 1080, 2160 } } do
     keep(("b%d-%dx%d"):format(c[1], c[2], c[3]), sheet(c[1], i), c[2], c[3])
@@ -54,6 +62,13 @@ fours.authors_together = true
 keep("by-author", fours, 1264, 1680)
 keep("sample-by-author", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, true)[1], 1264, 1680)
 keep("sample", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32)[1], 1264, 1680)
+for i, c in ipairs{ { 1, 758, 1024 }, { 2, 758, 1024 }, { 15, 1264, 1680 }, { 22, 600, 800 }, { 32, 1264, 1680 }, { 15, 1680, 1264 } } do
+    local s = sheet(c[1], 20 + i)
+    s.route = s.books
+    keep(("route-b%d-%dx%d"):format(c[1], c[2], c[3]), s, c[2], c[3])
+end
+keep("route-sample", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, false, true)[1], 1264, 1680)
+keep("route-sample-by-author", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, true, true)[1], 758, 1024)
 
 local bit = require("bit")
 local function coast(shape)

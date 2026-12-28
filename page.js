@@ -33,7 +33,7 @@ async function redraw() {
   $("save").disabled = $("link").disabled = $("share").disabled = !list.length; $("paper").classList.toggle("old", !list.length);
   if (!list.length) { $("done").textContent = "The first book makes the first island."; return; }
   $("wait").hidden = false;
-  const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null, together: $("together").checked }, [, w, h, panel = false] = SIZES[size], on = paper;
+  const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null, together: $("together").checked, route: $("route").checked }, [, w, h, panel = false] = SIZES[size], on = paper;
   await fontsFor(chosen);
   await new Promise((go) => setTimeout(go, 30)); // lets the browser show that something happens
   if (mine !== turn) return;
@@ -48,7 +48,7 @@ let soon;
 function changed(wait = 350) {
   clearTimeout(soon); soon = setTimeout(redraw, wait);
   if (years) listYears(); // the numbers of books
-  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], undated, paper, size, credit: $("credit").checked, together: $("together").checked })); } catch { /* a private window */ }
+  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], undated, paper, size, credit: $("credit").checked, together: $("together").checked, route: $("route").checked })); } catch { /* a private window */ }
 }
 
 // ---- the list ----
@@ -152,7 +152,7 @@ for (const [key, [name, back]] of Object.entries(PAPERS)) {
 }
 for (const [key, [name]] of Object.entries(SIZES)) $("size").add(new Option(name, key));
 $("size").addEventListener("change", () => { size = $("size").value; changed(0); });
-for (const tick of ["credit", "together"]) $(tick).addEventListener("change", () => changed(0));
+for (const tick of ["credit", "together", "route"]) $(tick).addEventListener("change", () => changed(0));
 $("year").addEventListener("input", () => { year = $("year").value; changed(); });
 for (const menu of YEARS) menu.addEventListener("change", () => openYear(menu.value));
 $("list").addEventListener("submit", (e) => e.preventDefault());
@@ -189,7 +189,7 @@ if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" }
 }
 $("link").addEventListener("click", async () => {
   let link = "", copied;
-  const making = pack(year, books.filter((b) => b.title.trim()), $("together").checked).then((c) => location.href.split("#")[0] + "#c=" + c);
+  const making = pack(year, books.filter((b) => b.title.trim()), $("together").checked, $("route").checked).then((c) => location.href.split("#")[0] + "#c=" + c);
   try { // Safari wants the copying to begin at once, before the link is ready
     copied = navigator.clipboard.write([new ClipboardItem({ "text/plain": making.then((l) => new Blob([l], { type: "text/plain" })) })]).then(() => true, () => false);
   } catch { copied = false; }
@@ -205,7 +205,7 @@ async function start() {
   if (sent) try { kept = await unpack(sent[1]); guest = kept.books.length > 0; } catch { kept = null; }
   const broken = location.hash.startsWith("#c=") && !guest;
   if (!guest) try { kept = JSON.parse(localStorage.getItem(KEPT)); kept = { ...kept, ...clean(kept.year, kept.books, 5000) }; } catch { kept = null; }
-  $("together").checked = kept?.together === true;
+  $("together").checked = kept?.together === true; $("route").checked = kept?.route === true;
   if (kept?.books?.length || kept?.undated?.length || kept?.years?.some?.((y) => y?.[1]?.length)) {
     year = kept.year; books = kept.books; days = kept.days ?? null;
     if (PAPERS[kept.paper]) paper = kept.paper;

@@ -129,6 +129,19 @@ test("an author's books lie together if one wants that, and the book being read 
   assert.equal(names(sheetOf("2026", books, null, true)), "Dune, scan 1, Kim, Emma, Persuasion (ship), scan 2");
   assert.equal(sheetOf("2026", books, null, true).together, true);
 });
+test("the route goes by the reading, wherever the books lie", () => {
+  const books = [{ title: "Dune", author: "Herbert", pages: 600, status: "complete" }, { title: "Emma", author: "Austen", pages: 474, status: "complete" }, { title: "Kim", author: "Kipling", pages: 300, status: "complete" }, { title: "Persuasion", author: "Austen", pages: 249, status: "reading" }];
+  const sheet = sheetOf("2026", books, null, true, true);
+  assert.deepEqual(sheet.books.map((b) => b.title), ["Dune", "Kim", "Emma", "Persuasion"]);
+  assert.deepEqual(sheet.route.map((b) => b.title), ["Dune", "Emma", "Kim", "Persuasion"]);
+  assert.ok(sheet.route.every((b) => sheet.books.includes(b)), "the chart finds its islands by the very same books");
+  assert.equal(sheetOf("2026", books, null, true).route, undefined, "only for those who want it");
+});
+test("a link says whether the route is drawn", async () => {
+  const books = [{ title: "Dune", author: "Herbert", pages: 600, status: "complete" }];
+  assert.deepEqual(await unpack(await pack("2026", books, false, true)), { year: "2026", books, route: true });
+  assert.deepEqual(await unpack(await pack("2026", books, true, true)), { year: "2026", books, together: true, route: true });
+});
 test("a link says whether an author's books lie together, and older links still work", async () => {
   const books = [{ title: "Emma", author: "Jane Austen", pages: 474, status: "complete" }], read = [{ ...books[0], on: [20260102, 20260103], read: 1 }];
   assert.deepEqual(await unpack(await pack("2026", books, true)), { year: "2026", books, together: true });

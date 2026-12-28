@@ -4,14 +4,17 @@ import { draw, fit, isleOf, markOf } from "../core.js";
 const folder = process.argv[2], { charts, islands, titles } = JSON.parse(readFileSync(folder + "/index.json", "utf8"));
 const measure = (text, px) => { let n = 0; for (const c of text) n += Buffer.byteLength(c) > 2 ? 1 : 0.5; return n * px; };
 let bad = 0;
-const check = (ok, what) => { if (!ok) bad++; console.log((ok ? "same  " : "OTHER ") + what); };
+const { abs } = Math, check = (ok, what) => { if (!ok) bad++; console.log((ok ? "same  " : "OTHER ") + what); };
 for (const c of charts) {
   if (!/^[\w-]+$/.test(c.name)) throw new Error("strange name");
-  const start = performance.now(), map = draw({ ...c.sheet, together: c.sheet.authors_together }, c.w, c.h, measure), ms = performance.now() - start, want = readFileSync(`${folder}/${c.name}.grey`);
+  const start = performance.now(), map = draw({ ...c.sheet, together: c.sheet.authors_together, route: c.sheet.route?.map((i) => c.sheet.books[i]) }, c.w, c.h, measure), ms = performance.now() - start, want = readFileSync(`${folder}/${c.name}.grey`);
   let points = 0, worst = 0;
   for (let i = 0; i < want.length; i++) if (want[i] !== map.px[i]) { points++; worst = Math.max(worst, Math.abs(want[i] - map.px[i])); }
   const texts = JSON.stringify(c.texts.map((t) => [t.text, t.x, t.y, t.px, t.style])) === JSON.stringify(map.texts.map((t) => [t.text, t.x, t.y, t.px, t.style]));
-  check(want.length === map.px.length && points === 0 && texts, `${c.name}: ${points} of ${want.length} points differ, by ${worst} at most; texts ${texts ? "same" : "DIFFER"}; ${ms.toFixed(0)} ms`);
+  let dots = c.dots.length ? `; ${c.dots.flat().length} dots at sea` : "";
+  const leg = c.dots.findIndex((l, i) => l.length !== map.route[i].length || l.some(([x, y], k) => abs(x - map.route[i][k][0]) + abs(y - map.route[i][k][1]) > 1e-6));
+  if (leg >= 0) { const k = c.dots[leg].findIndex(([x, y], k) => !map.route[leg][k] || abs(x - map.route[leg][k][0]) + abs(y - map.route[leg][k][1]) > 1e-6); dots += `, leg ${leg + 1} is another from dot ${k + 1} on: ${c.dots[leg][k]} here ${map.route[leg][k]}`; }
+  check(want.length === map.px.length && points === 0 && texts, `${c.name}: ${points} of ${want.length} points differ, by ${worst} at most; texts ${texts ? "same" : "DIFFER"}${dots}; ${ms.toFixed(0)} ms`);
 }
 const coast = islands.filter(([t, a, mark]) => markOf(isleOf(t, a), false) !== mark), way = islands.filter(([t, a, , mark]) => markOf(isleOf(t, a)) !== mark);
 check(coast.length === 0, `${islands.length - coast.length} of ${islands.length} coasts` + (coast.length ? ", first: " + JSON.stringify(coast[0]) : ""));

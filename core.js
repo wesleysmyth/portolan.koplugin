@@ -865,6 +865,104 @@ function drawWay(ink, isle, u) {
   const [ex, ey] = at(book.read);
   if (book.status === "complete") Stamps.cross(ink, ex, ey, 4.6 * v, v); else Stamps.flag(ink, ex, ey, 9 * v, v);
 }
+// ---- the way over the sea from one book to the next ----
+const LAND = 400, WRITTEN = 45, OFFING = 13, SHY = 0.22; // what a step costs that should not be taken, where one over the open sea costs 1; closer to the shore than OFFING, each point of nearness adds SHY
+function newQueue() { // gives back first whatever was put in with the smallest number, among equals in the same order as the plugin
+  const things = [0], numbers = [0];
+  let n = 0;
+  return {
+    put(thing, number) {
+      let at = ++n;
+      while (at > 1) {
+        const above = floor(at / 2);
+        if (numbers[above] <= number) break;
+        things[at] = things[above]; numbers[at] = numbers[above]; at = above;
+      }
+      things[at] = thing; numbers[at] = number;
+    },
+    take() {
+      if (n === 0) return -1;
+      const first = things[1], thing = things[n], number = numbers[n];
+      let at = 1;
+      n--;
+      while (2 * at <= n) {
+        let below = 2 * at;
+        if (below < n && numbers[below + 1] < numbers[below]) below++;
+        if (numbers[below] >= number) break;
+        things[at] = things[below]; numbers[at] = numbers[below]; at = below;
+      }
+      things[at] = thing; numbers[at] = number;
+      return first;
+    } };
+}
+function soften(way, open) { // turns the corners of the grid into bends. A point stays where it is if the bend would leave the open water
+  for (let round = 0; round < 3; round++) way = way.map((p, i) => {
+    const reach = min(2, i, way.length - 1 - i);
+    let x = 0, y = 0;
+    for (let k = i - reach; k <= i + reach; k++) { x = x + way[k][0]; y = y + way[k][1]; }
+    const q = [x / (2 * reach + 1), y / (2 * reach + 1)];
+    return open(q) ? q : p;
+  });
+  return way;
+}
+// Returns a function that finds the way from one point to another. The land number `home` is walked across like open sea, all other land is sailed around.
+function pilot(map, u) {
+  const { gw, gh, owner, quiet, far, step } = map, wide = floor(gw / 2), high = floor(gh / 2), size = wide * high; // four cells of the map are one place here
+  const price = new Float64Array(size), land = new Int16Array(size), spent = new Float64Array(size), before = new Int32Array(size), done = new Uint8Array(size);
+  for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+    const at = y * wide + x;
+    let most = 1;
+    for (let cy = 2 * y; cy <= 2 * y + 1; cy++) for (let cx = 2 * x; cx <= 2 * x + 1; cx++) {
+      const i = cy * gw + cx;
+      if (owner[i] !== 0) { land[at] = owner[i]; most = LAND; }
+      most = max(most, quiet[i] === 1 ? WRITTEN : 1 + (OFFING - far[i] / u) * SHY);
+    }
+    price[at] = floor(most * 64 + 0.5) / 64; // or, between two ways of the same length, the last digit of a sine would decide, and that is another one on every machine
+  }
+  const cell = (v) => floor(v / step + 0.5), open = (p) => { const i = cell(p[1]) * gw + cell(p[0]); return owner[i] === 0 && quiet[i] === 0; };
+  const place = (p) => max(1, min(high - 2, floor(cell(p[1]) / 2))) * wide + max(1, min(wide - 2, floor(cell(p[0]) / 2)));
+  return (from, to, home) => {
+    const start = place(from), goal = place(to), goalX = goal % wide, goalY = floor(goal / wide), queue = newQueue();
+    spent.fill(1e18); done.fill(0);
+    spent[start] = 0; before[start] = -1;
+    queue.put(start, 0);
+    for (let here = queue.take(); here !== -1 && here !== goal; here = queue.take()) {
+      if (done[here]) continue; // a place found again on a better way is in the queue twice
+      done[here] = 1;
+      const x = here % wide, y = floor(here / wide);
+      for (let ny = max(1, y - 1); ny <= min(high - 2, y + 1); ny++) for (let nx = max(1, x - 1); nx <= min(wide - 2, x + 1); nx++) {
+        const there = ny * wide + nx, total = spent[here] + (home !== 0 && land[there] === home ? 1 : price[there]) * (nx !== x && ny !== y ? 1.4142 : 1);
+        if (total < spent[there]) { spent[there] = total; before[there] = here; queue.put(there, total + sqrt(sq(nx - goalX) + sq(ny - goalY))); }
+      }
+    }
+    const back = [];
+    for (let at = before[goal]; at > -1 && before[at] > -1; at = before[at]) back.push([(at % wide * 2 + 0.5) * step, (floor(at / wide) * 2 + 0.5) * step]);
+    return soften([from, ...back.reverse(), to], open);
+  };
+}
+function drawRoute(ink, map, isles, route, u) {
+  const find = pilot(map, u), numbers = new Map(isles.map((isle, k) => [isle.book, k + 1]));
+  const place = (isle, t) => { if (!isle.shape) return [isle.x, isle.y]; const [x, y] = isle.shape.at(t); return [isle.x + x * isle.scale, isle.y + y * isle.scale]; };
+  const legs = [], all = isles.map((isle) => place(isle, 0)); // the ways through the books begin there, with a dot of their own
+  const free = (x, y) => map.ownerAt(x, y) === 0 && !map.quietAt(x, y) && map.farAt(x, y) >= 3 * u && !all.some((p) => sq(p[0] - x) + sq(p[1] - y) < sq(5 * u));
+  for (let i = 1; i < route.length; i++) {
+    const number = numbers.get(route[i - 1]), here = isles[number - 1], there = isles[numbers.get(route[i]) - 1];
+    const way = find(place(here, here.book.read), place(there, 0), here.shape ? number : 0);
+    const shore = max(0, way.findLastIndex((p) => map.ownerAt(p[0], p[1]) === number)); // lakes on the way to it are no sea
+    const dots = [];
+    let behind = 7 * u;
+    for (let k = shore + 1; k < way.length; k++) {
+      const p = way[k - 1], q = way[k], long = sqrt(sq(q[0] - p[0]) + sq(q[1] - p[1])), pieces = ceil(long / u);
+      for (let piece = 1; piece <= pieces; piece++) { // a dot as soon as there is room for one, so that even the shortest crossing shows
+        const x = p[0] + (q[0] - p[0]) * piece / pieces, y = p[1] + (q[1] - p[1]) * piece / pieces;
+        behind = behind + long / pieces;
+        if (behind >= 7 * u && free(x, y)) { ink.disc(x, y, 2.7 * u, 255); ink.disc(x, y, 1.15 * u, 0); all.push([x, y]); dots.push([x, y]); behind = 0; }
+      }
+    }
+    legs.push(dots);
+  }
+  return legs;
+}
 function findCreatures(map, boxes, w, h, margin, largest, u, roll) {
   const kinds = [], found = [], edge = margin * 0.8, stride = 3 * map.step;
   CREATURES.forEach((name, i) => kinds.splice(floor(roll() * (i + 1)), 0, name));
@@ -892,6 +990,7 @@ function findCreatures(map, boxes, w, h, margin, largest, u, roll) {
 }
 
 // sheet: { year, part, parts, pages, days, books: [{ title, author, pages, read, days, status, current }] }, pages and days may be null. together: an author's books are neighbours.
+// route: the same books in the order of reading, for a dotted line over the sea from each to the next.
 // measure(text, px, style) gives the width of a text. Returns the grey points and, apart from them, the texts.
 export function draw(sheet, w, h, measure) {
   const u = unit(w, h, sheet.books.length), [ink, margin] = frame(w, h, u), { items, scale, places, plate, lines: texts, look } = planSheet(sheet, w, h, margin, u, measure);
@@ -932,6 +1031,7 @@ export function draw(sheet, w, h, measure) {
   for (const c of creatures) map.hush(c.box);
   drawWinds(ink, map, compass, margin, u);
   drawRipples(ink, map, u, roll);
+  const route = sheet.route ? drawRoute(ink, map, isles, sheet.route, u) : [];
   isles.forEach((isle, k) => {
     if (isle.shape) { drawLand(ink, map, isle, k + 1, u); drawWay(ink, isle, u); drawCoast(ink, isle, u); }
     else Stamps.wreck(ink, isle.x, isle.y, look.wreck, u);
@@ -940,5 +1040,5 @@ export function draw(sheet, w, h, measure) {
   for (const c of creatures) Stamps[c.name](ink, c.x, c.y, c.size, u);
   Stamps.compass(ink, compass.x, compass.y, compass.r, u);
   Stamps.plate(ink, plate[0], plate[1], plate[2], plate[3], u);
-  return { w, h, px: ink.px, texts, isles, margin };
+  return { w, h, px: ink.px, texts, isles, route, margin };
 }

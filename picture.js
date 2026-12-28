@@ -28,9 +28,9 @@ export function readable() {
 }
 
 // panel: the picture is for a small screen without colours. Returns how many books, counted from the last, had room.
-export function paint(canvas, { year, books, days = null, together = false }, w, h, paper, credit, panel = false) {
+export function paint(canvas, { year, books, days = null, together = false, route = false }, w, h, paper, credit, panel = false) {
   const strip = credit ? Math.max(LEAST_STRIP, Math.round(Math.sqrt(w * h) * 0.0165)) : 0, shown = books.slice(-mostBooks(w, h)), [, back, front, red] = !panel ? PAPERS[paper] : paper === "night" ? BLACK : PAPERS.white;
-  const map = draw(sheetOf(year, shown, shown.length === books.length ? days : null, together), w, h - strip, measure);
+  const map = draw(sheetOf(year, shown, shown.length === books.length ? days : null, together, route), w, h - strip, measure);
   const picture = new ImageData(w, h - strip), to = new Uint32Array(picture.data.buffer), tones = new Uint32Array(256), bytes = new Uint8Array(tones.buffer);
   for (let v = 0; v < 256; v++) { for (let c = 0; c < 3; c++) bytes[v * 4 + c] = front[c] + (back[c] - front[c]) * v / 255; bytes[v * 4 + 3] = 255; }
   for (let i = 0; i < to.length; i++) to[i] = tones[map.px[i]];
