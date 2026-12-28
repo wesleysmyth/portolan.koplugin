@@ -22,10 +22,10 @@ function Sleep.is_on()
 end
 
 -- Replaces the picture in one step, so the device never falls asleep with half a file.
-function Sleep.save(picture, mark)
+function Sleep.save(picture, mark, pause)
     lfs.mkdir(folder)
     local fresh = folder .. "/new.png"
-    if not Painter.save(picture, fresh) or not os.rename(fresh, Sleep.file) then return false end
+    if not Painter.save(picture, fresh, pause) or not os.rename(fresh, Sleep.file) then return false end
     notes():saveSetting("mark", mark):saveSetting("day", os.date("%Y-%m-%d")):flush()
     return true
 end

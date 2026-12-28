@@ -286,10 +286,17 @@ function stories.sleep()
     check(differing(load_picture(Sleep.file), plain.picture) == 0, "and there is no address on it")
 
     write("-- no room on the device")
-    local half = { writePNG = function(_, file) local f = io.open(file, "wb"); f:write(first:sub(1, math.floor(#first / 2))); f:close() end } -- KOReader doesn't report a full disk
-    G_reader_settings:makeFalse("portolan_address") -- this picture can only be written, not copied
-    check(not Sleep.save(half, "half") and read(Sleep.file) == first and Sleep.is_old("half"), "half a picture never replaces a good one")
-    ui().portolan:save_picture(half, { year = "1999" })
+    local open = io.open
+    io.open = function(name, mode) -- half a file, and then Linux says for every byte that the disk is full
+        if mode ~= "wb" then return open(name, mode) end
+        local f = open(name, "wb"); f:write(first:sub(1, math.floor(#first / 2))); f:close()
+        return open("/dev/full", "wb")
+    end
+    check(not Sleep.save(plain.picture, "half") and read(Sleep.file) == first and Sleep.is_old("half"), "half a picture never replaces a good one")
+    ui().portolan:save_picture(plain.picture, { year = "1999" })
+    local small = require("ffi/blitbuffer").new(8, 8)
+    check(not require("portolan/painter").save(small, OUT .. "/small.png") and not read(OUT .. "/small.png"), "nor a picture so small that the device only complains when the file is closed")
+    io.open = open
     wait(0.3)
     check(top().text and top().text:find("Could not save", 1, true), "saving half a picture is reported", top().text)
     UIManager:close(top())
@@ -321,6 +328,11 @@ function stories.sleep()
     beating = false
     check(read(Sleep.file) ~= first, "the next day, after more reading, it is drawn again")
     check(longest < 400, "the reader never waits long for it", ("longest wait %d ms"):format(longest))
+    local saving, moments = false, 0
+    Sleep.save = function(...) saving = true; local saved = save(...); saving = false; return saved end
+    ui().portolan:draw_sleep_screen(function() if saving then moments = moments + 1 end end)
+    Sleep.save = save
+    check(moments >= 10, "not even while the picture is saved, however slow the device is", moments .. " moments")
     check(Sleep.is_on(), "and stays on")
 
     write("-- an author's books together")
@@ -335,9 +347,9 @@ function stories.sleep()
     portolan.draw_sleep_screen = function(self, pause)
         pictures = pictures + 1
         local first = pictures == 1
-        return draw(self, function(now)
+        return draw(self, function()
             if first then first = false; together.callback() end -- switched back while the first picture is being drawn
-            pause(now)
+            pause()
         end)
     end
     if together then together.callback() end

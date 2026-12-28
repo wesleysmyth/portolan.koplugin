@@ -4,6 +4,8 @@ local Font = require("ui/font")
 local Screen = require("device").screen
 local TextWidget = require("ui/widget/textwidget")
 local Chart = require("portolan/chart")
+local Png = require("portolan/png")
+local ffi = require("ffi")
 
 local Painter = {}
 
@@ -60,15 +62,15 @@ function Painter.addressed(picture)
     return copy
 end
 
--- Saves a picture and returns whether it worked. KOReader says nothing when the device is full, so this looks for the end of the file.
-function Painter.save(picture, file)
-    os.remove(file)
-    picture:writePNG(file)
-    local f = io.open(file, "rb")
-    local whole = f ~= nil and f:seek("end", -8) ~= nil and f:read(4) == "IEND"
-    if f then f:close() end
+-- Saves a picture and returns whether it worked. It pauses while it packs, never with half a file on the device.
+function Painter.save(picture, file, pause)
+    local packed = Png.encode(ffi.cast("const uint8_t *", picture.data), picture:getWidth(), picture:getHeight(), picture.stride, pause)
+    local f = io.open(file, "wb")
+    if not f then return false end
+    local written = f:write(packed)
+    local whole = f:close() and written -- what is still in memory gets written when the file is closed, and only then a full device shows
     if not whole then os.remove(file) end
-    return whole
+    return whole and true or false
 end
 
 return Painter

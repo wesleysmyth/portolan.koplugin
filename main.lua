@@ -170,8 +170,7 @@ function Portolan:draw_sleep_screen(pause)
     local sheets = self:sheets(w, h, pause)
     if #sheets == 0 then return false end
     local map = Painter.paint(sheets[Logbook.front(sheets)], w, h, pause)
-    pause(true) -- KOReader saves a picture in one go
-    if not Sleep.save(map.picture, drawn) then error(_("The picture could not be saved. Is there room on the device?"), 0) end
+    if not Sleep.save(map.picture, drawn, pause) then error(_("The picture could not be saved. Is there room on the device?"), 0) end
     return true
 end
 
