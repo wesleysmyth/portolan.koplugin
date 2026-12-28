@@ -27,7 +27,7 @@ T.test("the codes of FB2 books, below the year that KOReader puts there, whateve
 end)
 
 T.test("German, French, Spanish and Italian", function()
-    each{ { "Krimi", "crime" }, { "Liebesromane", "love" }, { "Historischer Roman", "history" }, { "Geschichte", "history" }, { "Kinderbuch", "children" }, { "Reiseberichte", "travel" }, { "Lyrik", "poetry" }, { "Philosophie", "thought" },
+    each{ { "Krimi", "crime" }, { "Liebesromane", "love" }, { "Historischer Roman", "history" }, { "Geschichte", "history" }, { "Kinderbuch", "children" }, { "Reiseberichte", "travel" }, { "Lyrik", "poetry" }, { "Philosophie", "thought" }, { "Bildende Künste", "art" }, { "Märchen", "magic" },
         { "Romans policiers", "crime" }, { "Poésie", "poetry" }, { "POÉSIE", "poetry" }, { "Guerre mondiale (1914-1918)", "war" }, { "Récits de voyage", "travel" }, { "Jeunesse", "children" }, { "Histoire", "history" }, { "Science-fiction", "space" },
         { "Novela\nPoliciaco", "crime" }, { "Ciencia ficción", "space" }, { "Fantástico", "magic" }, { "Bélico", "war" }, { "Histórico", "history" }, { "Biografía", "lives" }, { "Ciencia", "science" },
         { "Gialli", "crime" }, { "Fantascienza", "space" }, { "Avventura", "adventure" }, { "Filosofia", "thought" }, { "Umorismo", "humour" } }

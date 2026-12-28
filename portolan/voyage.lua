@@ -69,7 +69,7 @@ local function prices(map, u, pause)
                     most = max(most, map.quiet[i] == 1 and WRITTEN or 1 + (OFFING - map.far[i] / u) * SHY)
                 end
             end
-            price[at] = most
+            price[at] = floor(most * 64 + 0.5) / 64 -- or, between two ways of the same length, the last digit of a sine would decide, and that is another one on every machine
         end
         if y % 32 == 0 then pause() end
     end

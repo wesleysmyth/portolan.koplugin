@@ -70,3 +70,14 @@ T.test("a landing place that is shut in by land is still reached", function()
     local way = sail(map, { 40, 150 }, { 345, 150 })
     T.ok(far(way[#way], { 345, 150 }) <= STEP, "it never arrived")
 end)
+
+T.test("two ways of the same length are not told apart by the last digit of a distance, because that is another one on every machine", function()
+    local function course(noise) -- in a channel with two lanes, as good as each other: where to change over?
+        local map, text = sea{ { 0, 0, 400, 138 }, { 0, 162, 400, 300 } }, {}
+        for i = 0, map.gw * map.gh - 1 do map.far[i] = map.far[i] * (1 + 1e-14 * ((i + 1) * noise % 13 - 6)) end
+        for i, p in ipairs(sail(map, { 40, 146 }, { 360, 154 })) do text[i] = ("%.6f %.6f"):format(p[1], p[2]) end
+        return table.concat(text, ", ")
+    end
+    local here = course(0)
+    for _, noise in ipairs{ 7919, 104729, 1299709 } do T.equal(course(noise) == here, true, "another machine draws another route") end
+end)
