@@ -29,7 +29,7 @@ const COLUMNS = { // the names that book sites and apps give them, best first; u
   title: ["title", "book title", "book"], author: ["author", "authors", "primary author", "author name", "author(s)", "author text"],
   pages: ["number of pages", "pages", "page count", "num pages", "pagecount"],
   date: ["date read", "last date read", "date finished", "finished", "finished on", "finish date", "end date", "read date", "dates read", "stopped date", "readings"],
-  status: ["exclusive shelf", "read status", "status", "shelf", "reading status"], shelves: ["bookshelves", "tags"], added: ["date added", "added"], stopped: ["stopped date"], deleted: ["deleted"],
+  status: ["exclusive shelf", "read status", "status", "shelf", "reading status"], genres: ["genres", "genre"], shelves: ["bookshelves", "tags"], subjects: ["subjects"], added: ["date added", "added"], stopped: ["stopped date"], deleted: ["deleted"],
 };
 const GAVE_UP = /^(did.?not.?finish(ed)?|dnf|abandoned|gave.?up|given.?up|unfinished|stopped(.?reading)?)$/i; // a whole shelf name: "unfinished-tales" is something else
 
@@ -60,7 +60,8 @@ export function booksFrom(text, thisYear) {
     const status = stopped || [shelf, ...get(row, "shelves").split(",")].some((s) => GAVE_UP.test(s.trim())) ? "abandoned" : /current|reading now|^reading|in.progress/.test(shelf) ? "reading" : /^(to|want|plan|up next|paused|wish)/.test(shelf) ? "" : "complete";
     if (!status) continue;
     const author = names[at.author] === "primary author" ? get(row, "author").replace(/^([^,]+), (.+)$/, "$2 $1") : get(row, "author"); // LibraryThing turns them round
-    const kind = kindOf(get(row, "shelves").split(/,|\|{5}/).join("\n")); // each shelf or tag is one keyword. Openreads puts five bars between them
+    const lines = (key) => get(row, key).replace(/,|\|{5}/g, "\n"); // each genre, shelf or tag is one keyword. Openreads puts five bars between them
+    const kind = kindOf(lines("genres")) || kindOf(lines("shelves")) || kindOf(get(row, "subjects").replaceAll("|", "\n").replaceAll(" > ", " -- ")); // LibraryThing's headings from libraries have commas in them
     const book = { title, author: firstOf(author), pages: Math.min(MOST, parseInt(get(row, "pages").replace(/[ ,.]/g, ""), 10) || 0), status, ...(kind && { kind }) };
     if (status === "reading" || date) found.push({ ...book, date: status === "reading" ? thisYear * 10000 + 9999 : date }); else undated.push({ ...book, date: dateOf(get(row, "added")) });
   }

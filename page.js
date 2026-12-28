@@ -45,7 +45,7 @@ async function redraw() {
   ready = null;
   if (!trouble && !$("share").hidden) prepare().catch(() => {});
   const fit = shown < list.length ? `Only the last ${shown} books fit on this size. A4 has the most room.` : "";
-  const none = !chosen.kinds || list.some((b) => b.kind) ? "" : guest ? "This link says nothing about genres, so there are no symbols." : "No book here has a genre yet. Choose one in the list, or open an export with your shelves or tags.";
+  const none = !chosen.kinds || list.some((b) => b.kind) ? "" : guest ? "This link says nothing about genres, so there are no symbols." : "No book here has a genre yet. Choose one in the list, or open an export that has shelves, tags or genres.";
   $("done").textContent = trouble || [fit, none].filter(Boolean).join(" ");
 }
 let soon;
