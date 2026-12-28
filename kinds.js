@@ -16,7 +16,7 @@ const SERIOUS = true; // in a novel such a keyword names what somebody in it doe
 // The first rows are for headings that say themselves what a book is, whatever follows them, and for what goes to another kind in a novel.
 // The short ones like "det " are the codes of FB2 books. After the English words come German, French, Spanish and Italian ones, all without accents.
 const ROWS = [
-  [null, "history and criticism", "literary criticism", "in literature ", "science fiction fantasy", "magic realism", "magical realism", "romance language", "language arts", "martial arts ", "juvenile delinquen", "electronic book",
+  [null, "history and criticism", "literary criticism", "in literature ", "science fiction fantasy", "science fiction and fantasy", "sci fi fantasy", "sci fi and fantasy", "fantasy sci", "fantasy and sci", "scifi fantasy", "fantasy scifi", "magic realism", "magical realism", "romance language", "language arts", "martial arts ", "juvenile delinquen", "electronic book", "love it ", "love this ", "i love ",
     "family drama", "drama familiar", "psychological drama", "culture war", "tug of war", "human nature", "naturaleza humana", "love of nature", "amor propio", "art of happiness", "art of living", "arte de vivir", "art de vivre"],
   ["war", "wars conflicts", "war crimes "],
   ["society", SERIOUS, "trade war"],
@@ -25,22 +25,22 @@ const ROWS = [
   ["science", SERIOUS, "outer space", "space science", "space explor", "space flight"],
   ["poetry", "poetry", "poem", "ballads ", "sonnet", "verse ", "songs ", "plays ", "tragedies", "| operas ", "lyri", "gedicht", "poesi"],
   ["poetry", SERIOUS, "drama", "theater", "theatre", "music ", "| opera ", "operetta", "commedia ", "musik ", "teatro", "musique ", "musica "],
-  ["love", "romance ", "love ", "courtship", "mate selection", "romantic ",
+  ["love", "romance ", "love ", "courtship", "mate selection", "romantic ", "rom com ", "romcom",
     "liebe ", "liebes", "amour ", "romantica ", "romantico ", "amor ", "amore "],
   ["western", "| western |", "westerns ", "western stories", "| western fiction", "fiction western", "adv western", "cowboy", "frontier and pioneer", "outlaws", "oeste "],
   ["horror", "horror", "ghost ", "ghosts ", "vampire", "werewol", "zombie", "monsters ", "haunted", "supernatural", "paranormal fiction", "occult fiction", "| gothic |", "gothic fiction", "gothic novel", "fiction gothic",
     "horreur", "| terror |", "de terror ", "ficcion terror ", "orrore "],
-  ["magic", "fantasy", "fantasti", "magic ", "magical ", "dragon ", "dragons ", "dragones ", "fairy tale", "fairies ", "wizard", "witch", "mytholog", "myths ", "folklore", "legends ", "arthurian", "arthur king", "elves ",
+  ["magic", "fantasy", "fantasti", "magic ", "magical ", "dragon ", "dragons ", "dragones ", "fairy tale", "fairytale", "fae ", "romantasy", "fairies ", "wizard", "witch", "mytholog", "myths ", "folklore", "legends ", "arthurian", "arthur king", "elves ",
     "marchen", "contes ", "fantasia"],
   ["space", "science fiction", "sci fi ", "scifi ", "sf ", "space opera", "space warfare", "outer space", "space explor", "space flight", "alternative histor", "alternate histor", "imaginary wars", "star wars", "battlestar", "dystopia", "time travel", "cyberpunk", "steampunk", "interplanetary", "extraterrestrial", "life on other planets", "robots ",
     "ciencia ficcion", "fantascienza", "zeitreise", "voyages dans le temps", "viaje en el tiempo", "viajes en el tiempo", "viaje a traves del tiempo", "viajes interplanetarios"],
-  ["crime", "crime ", "crimes ", "crimen ", "criminals ", "detective", "myster", "-thriller", "murder", "private investigator", "serial killer", "espionage", "spies ", "spy ", "suspense", "police", "| noir ", "fiction noir ", "roman noir ", "romans noirs ", "det ",
+  ["crime", "crime ", "crimes ", "crimen ", "criminals ", "detective", "myster", "-thriller", "murder", "whodun", "private investigator", "serial killer", "espionage", "spies ", "spy ", "suspense", "police", "| noir ", "fiction noir ", "roman noir ", "romans noirs ", "det ",
     "krimi", "-krimi ", "policier", "espionnage", "policia", "intriga ", "novela negra", "giallo ", "gialli ", "polizies"],
-  ["war", "war ", "wars ", "warfare", "militar", "expeditionary force", "soldier", "battle", "naval ", "krieg", "guerre ", "guerres ", "guerra ", "guerras ", "belic"],
+  ["war", "war ", "wars ", "wwi ", "wwii ", "ww1 ", "ww2 ", "warfare", "militar", "expeditionary force", "soldier", "battle", "naval ", "krieg", "guerre ", "guerres ", "guerra ", "guerras ", "belic"],
   ["adventure", "adventure", "sea stories", "pirate", "treasure", "shipwreck", "castaway", "voyages imaginary", "adv ", "abenteuer", "aventur", "avventur"],
   ["travel", "travel", "voyage", "explor", "expedition", "guidebook", "tourism", "reise", "viaje", "viaggi"],
-  ["humour", "humor", "humour", "satire", "wit and", "jokes ", "parod", "comedy ", "comedies ", "satira ", "umoris"],
-  ["children", "children s ", "childrens ", "| children |", "| children fiction ", "fiction children ", "for children ", "juvenil", "young adult", "picture book", "nursery", "child tale", "child prose", "child verse", "child adv", "kinder", "jugendbuch", "jugendliteratur", "jugendroman", "enfant", "jeunesse", "infantil", "bambini ", "ragazzi "],
+  ["humour", "humor", "humour", "satire", "wit and", "jokes ", "funny ", "parod", "comedy ", "comedies ", "satira ", "umoris"],
+  ["children", "children s ", "childrens ", "| children |", "| children fiction ", "fiction children ", "for children ", "| kids |", "kids books ", "middle grade ", "| ya |", "ya fiction ", "juvenil", "young adult", "picture book", "nursery", "child tale", "child prose", "child verse", "child adv", "kinder", "jugendbuch", "jugendliteratur", "jugendroman", "enfant", "jeunesse", "infantil", "bambini ", "ragazzi "],
   ["nature", "nature ", "natural history", "animals ", "birds ", "plants ", "garden", "botan", "zoolog", "ecolog", "trees ", "insects ", "dogs ", "cats ", "horses ", "wildlife",
     "natur ", "tiere ", "animaux ", "naturaleza ", "animales ", "natura ", "animali "],
   ["lives", SERIOUS, "biograph", "autobiograph", "memoir", "diaries ", "correspondence ", "biograf", "autobiograf", "memorias "],
@@ -73,7 +73,7 @@ function plain(text) {
 function withoutPerson(tag) {
   const [, name, rest] = /^([^,]+, [A-Z\u00c0-\u00ff][^]*?), [0-9]*\??(-[^]*)$/.exec(tag) || [];
   if (name === undefined || name.includes("--")) return tag;
-  return /(?<![A-Za-z0-9])(War|Battle|Expedition)(?![A-Za-z0-9])/.test(name) ? tag : rest;
+  return /(^|[^A-Za-z0-9])(War|Battle|Expedition)(?![A-Za-z0-9])/.test(name) ? tag : rest; // no lookbehind: an older Safari could not even load the page
 }
 
 const finds = (tag, words, from) => words.slice(from).some((word) => tag.includes(word[0] === "|" ? word : word[0] === "-" ? word.slice(1) : " " + word));

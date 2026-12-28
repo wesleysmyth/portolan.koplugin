@@ -52,7 +52,7 @@ summary { cursor: pointer; color: var(--red); width: max-content; max-width: 100
 .sub { grid-area: author; display: flex; } .sub .author { flex: 1 1 0; color: var(--soft); } #books .sub select { flex: 0 0 auto; width: 7.6em; color: var(--soft); }
 .pages { grid-area: pages; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; } .pages::-webkit-inner-spin-button { appearance: none; }
 #books .gone { grid-area: gone; border: 0; background: none; padding: 0; min-height: 34px; color: var(--soft); font-size: 1.2rem; }
-#books .genre { grid-area: genre; justify-self: start; width: 15em; max-width: 100%; color: var(--soft); } /* a line of its own: beside the author a phone has no room */
+#books .genre { grid-area: genre; justify-self: start; width: 15em; max-width: 100%; padding-left: 2px; color: var(--soft); } /* a line of its own: beside the author a phone has no room */
 body:not(:has(#kinds:checked)) #books .genre { display: none; }
 #add { margin-top: 12px; }
 
