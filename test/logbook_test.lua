@@ -244,3 +244,25 @@ T.test("the sheet says how its books lie, because the compass has to make way fo
     T.equal(Logbook.sheets(lib.read(), 40, true)[1].authors_together, true)
     T.ok(not Logbook.sheets(lib.read(), 40)[1].authors_together, "in the order of reading")
 end)
+
+T.test("the route goes from book to book as they were read, wherever their islands lie, and only if one wants it", function()
+    local lib = library()
+    for i, row in ipairs{ { "Dune", "Herbert" }, { "Emma", "Austen" }, { "Kim", "Kipling" }, { "Persuasion", "Austen" } } do lib.add(row[1], row[2], { days = { "2026-03-0" .. i } }) end
+    for _, by_author in ipairs{ false, true } do
+        local sheet, names = Logbook.sheets(lib.read(), 40, by_author, true)[1], {}
+        for i, b in ipairs(sheet.route) do names[i] = b.title end
+        T.equal(table.concat(names, ", "), "Dune, Emma, Kim, Persuasion", by_author and "by author" or "in the order of reading")
+    end
+    T.equal(Logbook.sheets(lib.read(), 40, true)[1].route, nil, "nobody asked for it")
+end)
+
+T.test("a year on two sheets has a route on each, with the books of that sheet", function()
+    local lib = library()
+    for i = 1, 7 do lib.add("Book " .. i, "A" .. i % 2, { days = { "2026-03-0" .. i } }) end
+    for _, sheet in ipairs(Logbook.sheets(lib.read(), 4, true, true)) do
+        local here = {}
+        for _, b in ipairs(sheet.books) do here[b] = true end
+        T.equal(#sheet.route, #sheet.books, "sheet " .. sheet.part)
+        for _, b in ipairs(sheet.route) do T.ok(here[b], b.title .. " lies on another sheet") end
+    end
+end)

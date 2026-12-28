@@ -26,12 +26,18 @@ end
 
 local function draw(books, w, h, pause) return Chart.draw{ sheet = books, w = w, h = h, measure = measure, pause = pause } end
 
+-- The same sheet with the route from book to book on it.
+local function routed(s) s.route = s.books; return s end
+
 local charts = {}
 for _, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 15, 758, 1024 }, { 15, 1264, 1680 }, { 32, 1264, 1680 }, { 15, 1680, 1264 }, { 22, 600, 800 } } do
     for seed = 1, 3 do
         local map = draw(sheet(c[1], seed), c[2], c[3])
         map.name = ("%d books on %dx%d, seed %d"):format(c[1], c[2], c[3], seed)
         charts[#charts + 1] = map
+        local with_route = draw(routed(sheet(c[1], seed)), c[2], c[3])
+        with_route.name, with_route.plain = map.name .. ", with route", map
+        charts[#charts + 1] = with_route
     end
 end
 
@@ -180,8 +186,57 @@ T.test("the work comes in small pieces, so the reader can still turn a page", fu
     local function pause() local now = os.clock(); worst = math.max(worst, now - last); last = now end
     draw(sheet(32), 1264, 1680, pause)
     draw(sheet(3), 1264, 1680, pause)
+    draw(routed(sheet(32)), 1264, 1680, pause)
     pause()
     T.ok(worst < 0.08, ("longest piece %.3f s"):format(worst))
+end)
+
+-- Visits every chart with a route, and tells how large its marks are.
+local function each_route(visit)
+    for _, map in ipairs(charts) do if map.plain then visit(map, math.sqrt(map.ink.w * map.ink.h / (758 * 1024))) end end
+end
+
+-- How far a point lies from a box.
+local function outside(b, p) return math.sqrt(math.max(0, b[1] - p[1], p[1] - b[3]) ^ 2 + math.max(0, b[2] - p[2], p[2] - b[4]) ^ 2) end
+
+T.test("the route leads from every book to the next", function()
+    each_route(function(map)
+        local isle_of = {}
+        for _, isle in ipairs(map.isles) do isle_of[isle.book] = isle end
+        T.equal(#map.route, #map.isles - 1, map.name .. ": legs")
+        for i, leg in ipairs(map.route) do
+            T.equal(leg.from, map.isles[i].book, map.name .. ": where a leg begins"); T.equal(leg.to, map.isles[i + 1].book, map.name .. ": where it ends")
+            T.ok(#leg.dots > 0, ("%s: nothing to see between %s and %s"):format(map.name, leg.from.title, leg.to.title))
+        end
+    end)
+end)
+
+T.test("without a route there is none, and with one everything else stays point for point", function()
+    each_route(function(map, u)
+        T.equal(map.plain.route, nil, map.name)
+        local w, h, touched = map.ink.w, map.ink.h, {}
+        for _, leg in ipairs(map.route) do for _, p in ipairs(leg.dots) do
+            for y = math.floor(p[2] - 4 * u), math.ceil(p[2] + 4 * u) do for x = math.floor(p[1] - 4 * u), math.ceil(p[1] + 4 * u) do touched[y * w + x] = true end end
+        end end
+        for i = 0, w * h - 1 do if map.ink.px[i] ~= map.plain.ink.px[i] and not touched[i] then error(("%s: at %d, %d"):format(map.name, i % w, math.floor(i / w))) end end
+        T.equal(#map.texts, #map.plain.texts, map.name .. ": names")
+        for i, text in ipairs(map.texts) do T.ok(text.x == map.plain.texts[i].x and text.y == map.plain.texts[i].y, map.name .. ": a name has moved") end
+    end)
+end)
+
+T.test("every dot of the route lies in open water, clear of the ship and the compass, and doesn't touch another", function()
+    each_route(function(map, u)
+        local all = {}
+        for _, leg in ipairs(map.route) do for _, p in ipairs(leg.dots) do
+            T.ok(not map.land(p[1], p[2]), map.name .. ": on land")
+            T.ok(tone(map, p[1], p[2]) < 90, ("%s: something covers the dot at %d, %d"):format(map.name, p[1], p[2]))
+            T.ok((p[1] - map.compass.x) ^ 2 + (p[2] - map.compass.y) ^ 2 > map.compass.r ^ 2, map.name .. ": on the compass")
+            local s = map.ship
+            T.ok(outside({ s.x - 1.4 * s.size, s.y - 1.65 * s.size, s.x + 1.4 * s.size, s.y + 0.65 * s.size }, p) > 0, map.name .. ": on the ship")
+            for _, q in ipairs(all) do T.ok((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 > (4 * u) ^ 2, map.name .. ": two dots run into each other") end
+            all[#all + 1] = p
+        end end
+    end)
 end)
 
 -- Whether the compass lies on the way from one island to another.

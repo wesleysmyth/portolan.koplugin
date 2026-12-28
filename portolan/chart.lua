@@ -7,6 +7,7 @@ local Isle = require("portolan/isle")
 local Layout = require("portolan/layout")
 local Stamps = require("portolan/stamps")
 local Title = require("portolan/title")
+local Voyage = require("portolan/voyage")
 local floor, ceil, max, min, sqrt, abs, sin, cos, pi =
     math.floor, math.ceil, math.max, math.min, math.sqrt, math.abs, math.sin, math.cos, math.pi
 
@@ -414,6 +415,46 @@ local function draw_way(ink, isle, u)
     if book.status == "complete" then Stamps.cross(ink, ex, ey, 4.6 * v, v) else Stamps.flag(ink, ex, ey, 9 * v, v) end
 end
 
+-- The way over the sea from book to book: from the cross in the one to the landing place of the next. Returns its legs, each with the places of its dots.
+local function draw_route(ink, map, isles, route, u, pause)
+    local find, isle_of, all, legs = Voyage.pilot(map, u, pause), {}, {}, {}
+    for n, isle in ipairs(isles) do isle_of[isle.book], isle.number = isle, n end
+    local function place(isle, t)
+        if not isle.shape then return { isle.x, isle.y } end
+        local x, y = isle.shape.at(t)
+        return { isle.x + x * isle.scale, isle.y + y * isle.scale }
+    end
+    local function free(x, y)
+        if map.owner_at(x, y) ~= 0 or map.quiet_at(x, y) or map.far_at(x, y) < 3 * u then return false end
+        for _, p in ipairs(all) do if (p[1] - x) ^ 2 + (p[2] - y) ^ 2 < (5 * u) ^ 2 then return false end end
+        return true
+    end
+    for i, isle in ipairs(isles) do all[i] = place(isle, 0) end -- the ways through the books begin there, with a dot of their own
+    for i = 2, #route do
+        local here, there = isle_of[route[i - 1]], isle_of[route[i]]
+        local leg, behind = { from = here.book, to = there.book, dots = {} }, 7 * u
+        local way, shore = find(place(here, here.book.read), place(there, 0), here.shape and here.number or 0), 1
+        for k, p in ipairs(way) do if map.owner_at(p[1], p[2]) == here.number then shore = k end end -- lakes on the way to it are no sea
+        for k = shore + 1, #way do
+            local p, q = way[k - 1], way[k]
+            local long = sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
+            local pieces = ceil(long / u)
+            for piece = 1, pieces do -- a dot as soon as there is room for one, so that even the shortest crossing shows
+                local x, y = p[1] + (q[1] - p[1]) * piece / pieces, p[2] + (q[2] - p[2]) * piece / pieces
+                behind = behind + long / pieces
+                if behind >= 7 * u and free(x, y) then
+                    ink:disc(x, y, 2.7 * u, 255); ink:disc(x, y, 1.15 * u, 0)
+                    leg.dots[#leg.dots + 1] = { x, y }; all[#all + 1] = leg.dots[#leg.dots]
+                    behind = 0
+                end
+            end
+        end
+        legs[#legs + 1] = leg
+        pause()
+    end
+    return legs
+end
+
 -- Whatever lives where nobody has read yet: up to three kinds, each once, where the sea is widest.
 local function find_creatures(map, boxes, w, h, margin, largest, u, roll, pause)
     local kinds, found = {}, {}
@@ -445,7 +486,7 @@ local function find_creatures(map, boxes, w, h, margin, largest, u, roll, pause)
     return found
 end
 
--- job: sheet (from the logbook), w, h, measure(text, px, style) giving the width of a text, and pause(), called often.
+-- job: sheet (from the logbook, a route is drawn if it has one), w, h, measure(text, px, style) giving the width of a text, and pause(), called often.
 -- Returns the drawing and, apart from it, the texts: letters are the business of whoever has fonts.
 function Chart.draw(job)
     local sheet, w, h, pause = job.sheet, job.w, job.h, job.pause or function() end
@@ -502,6 +543,7 @@ function Chart.draw(job)
     draw_winds(ink, map, compass, margin, u)
     pause()
     draw_ripples(ink, map, u, roll, pause)
+    local route = sheet.route and draw_route(ink, map, isles, sheet.route, u, pause)
     for n, isle in ipairs(isles) do
         if isle.shape then
             draw_land(ink, map, isle, n, u, pause); pause()
@@ -517,7 +559,7 @@ function Chart.draw(job)
     Stamps.compass(ink, compass.x, compass.y, compass.r, u)
     Stamps.plate(ink, plate[1], plate[2], plate[3], plate[4], u)
     return {
-        ink = ink, texts = texts, isles = isles, ship = ship, compass = compass, creatures = creatures, margin = margin,
+        ink = ink, texts = texts, isles = isles, ship = ship, compass = compass, creatures = creatures, route = route, margin = margin,
         land = function(x, y) return map.owner_at(x, y) ~= 0 end,
         book_at = function(x, y)
             for _, isle in ipairs(isles) do
