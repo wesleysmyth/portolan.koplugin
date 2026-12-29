@@ -97,6 +97,12 @@ test("a day with a wrong clock is left out, and the book keeps its other days", 
   }
 });
 
+test("a day from a clock that was ahead doesn't put a book into a year that hasn't come yet", { skip }, () => {
+  const scene = library({ Emma: ["", "f", { "2026-11-01": 60, "2037-01-01": 5 }], Kim: ["", "f", { "2026-12-01": 60 }] }), { last } = run(scene);
+  assert.match(last.text, /2026: 2 books/); assert.doesNotMatch(last.text, /[<>]/); assert.deepEqual(list(last.code), [["2026", ["Emma", "Kim"]]]);
+  for (const clock of [{ valid: false }, { valid: true, year: 2025, month: 12, day: 31 }]) { const got = run({ ...THREE, clock }); assert.deepEqual(list(got.last.code)[0][1], ["Emma", "Ulysses", "Kim"], "a clock that lost its time takes nothing away"); }
+});
+
 test("a book whose days nobody knows is in the file, and the page asks for its year", { skip }, () => {
   const emma = ["Jane Austen", "f", { "1970-01-01": 90 }], both = run(library({ Emma: emma, Kim: ["", "f", { "2026-12-20": 60 }] }));
   assert.deepEqual(booksFromLicorice(both.files[FILE], NOW).undated.map((b) => [b.title, b.author]), [["Emma", "Jane Austen"]]); assert.deepEqual(list(both.last.code), [["2026", ["Kim"]]]);
@@ -119,6 +125,8 @@ test("one odd entry in the statistics doesn't take the others with it", { skip }
     ["an empty first day", { all: without(all, "first_date", ""), books, days }, [EMMA, KIM]],
     ["a first day that is none", { all: without(all, "first_date", "never"), books, days }, [EMMA, KIM]],
     ["a last day that is none", { all: without(all, "last_date", "never"), books, days }, [EMMA, KIM]],
+    ["a month that is none", { all: without(all, "first_date", "2026-00-10"), books, days }, [EMMA, KIM]],
+    ["a day that is none, and no others", { all: without(all, "first_date", "2026-02-30"), books, days: days.filter((d) => d.id !== all[0].id) }, ["Emma,Jane Austen,1", KIM]],
     ["a last day in 9999", { all: without(all, "last_date", "9999-12-31"), books, days }, [EMMA, KIM]],
     ["no name anywhere", { all: without(all, "title"), books: without(books, "title"), days }, [KIM]],
     ["no name of the file", { all: without(all, "title"), books, days }, [EMMA, KIM]],
@@ -168,6 +176,8 @@ test("a file of somebody else with this name is left alone, even one that can't 
     const { last, files } = run({ ...THREE, files: { [FILE]: "<p>My notes" }, ...more });
     assert.deepEqual(files, {}); assert.match(last.text, /another Portolan\.html/); assert.ok(last.code);
   }
+  const large = run(many(400, (i) => `Книга с длинным названием ${i}`)).files[FILE]; assert.ok(large.length > 65536, "more than the reader gives at once");
+  assert.ok(run({ ...THREE, files: { [FILE]: large } }).files[FILE].includes("Emma"), "and so is a very large one");
   assert.ok(run({ ...THREE, files: { [FILE]: run(many(2)).files[FILE] } }).files[FILE].includes("Emma"), "but the one from last time is replaced");
 });
 

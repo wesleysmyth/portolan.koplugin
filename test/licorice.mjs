@@ -25,6 +25,10 @@ test("a long pause is written with dashes, 52 days each", () => {
   assert.deepEqual(one("Emma~~f~480~260101-A--z").on, [20260101, 20260223, 20260729]);
 });
 
+test("the code of an old year doesn't take a book that was put aside for the one being read now", () => {
+  assert.equal(one("Kim~~30~60~251202").status, "paused"); assert.equal(one("Kim~~30~60~261202").status, "reading");
+});
+
 test("titles in any language, with every sign that could be mistaken for a border", () => {
   const title = "50% / ~Ночь~ + «été» & #1, or: \"why?\"";
   assert.equal(one(encodeURIComponent(title).replaceAll("%20", "+").replaceAll("~", "%7E") + "~~f~480~261216").title, title);

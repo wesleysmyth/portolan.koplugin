@@ -3,7 +3,7 @@
 import { pagesFor, WORTH_A_MAP, writer } from "./crosspoint.js";
 import { tidy } from "./statistics.js";
 
-const OLDEST = Date.UTC(2020, 0) / 864e5; // there was no such reader before
+const OLDEST = Date.UTC(2020, 0) / 864e5, LATELY = 90; // days. There was no such reader before, and a book that nobody has opened lately isn't being read now
 const GAPS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"; // a dash: as long as the last letter, and nobody has read on that day
 const words = (text) => { try { return tidy(decodeURIComponent(text.replaceAll("+", " "))); } catch { return ""; } };
 const numberOf = (day) => +new Date(day * 864e5).toISOString().slice(0, 10).replaceAll("-", "");
@@ -33,7 +33,7 @@ export function booksFromLicorice(text, now) {
     if (days.length) found.push({ last: days.at(-1), book: { ...book, on: days.map(numberOf) } }); else undated.push(book);
   }
   found.sort((a, b) => a.last - b.last);
-  if (found.at(-1)?.book.status === "paused") found.at(-1).book.status = "reading";
+  if (found.at(-1)?.book.status === "paused" && found.at(-1).last > now / 86400 - LATELY) found.at(-1).book.status = "reading";
   for (const { book } of found) { const year = String(Math.floor(book.on.at(-1) / 10000)); if (!years.has(year)) years.set(year, []); years.get(year).push(book); }
   return { years, undated };
 }

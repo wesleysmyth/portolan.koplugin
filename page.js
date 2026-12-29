@@ -7,7 +7,7 @@ import { KINDS } from "./kinds.js";
 import { booksFromKobo, isKobo } from "./kobo.js";
 import { booksFromLibby } from "./libby.js";
 import { booksFromLicorice } from "./licorice.js";
-import { booksFrom, clean, fillYears, frontYear, pack, textOf, unpack, within } from "./lists.js";
+import { booksFrom, clean, fillYears, frontYear, join, pack, same, textOf, unpack } from "./lists.js";
 import { fontsFor, paint, PAPERS, readable } from "./picture.js";
 import { booksFromStatistics } from "./statistics.js";
 import { isZip } from "./zip.js";
@@ -27,7 +27,7 @@ const SIZES = { portrait: ["Portrait, 3:4", 1680, 2240], square: ["Square", 1800
   x4: ["Xteink X4 (CrossPoint, Licorice)", 480, 800, `With CrossPoint ${CUSTOM} With Licorice open the file on the reader, press Select and choose <i>Set as lock screen</i>.`],
   x3: ["Xteink X3 (CrossPoint)", 528, 792, `On the reader ${CUSTOM}`] }; // with a last sentence: a sleep picture for a panel with four greys, and what to do on the reader
 
-let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false, days = null, undated = []; // days: only from a link; undated: books that wait for a year
+let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false, days = null, undated = [], theirs = new Map(); // days: only from a link; undated: books that wait for a year; theirs: the years as a reader with Licorice gave them last time
 
 // ---- the chart ----
 let turn = 0, made = {}; // for what the picture on the screen was painted
@@ -56,7 +56,7 @@ const remembered = () => { try { return JSON.parse(localStorage.getItem(KEPT)); 
 function changed(wait = 350) {
   clearTimeout(soon); soon = setTimeout(redraw, wait);
   if (years) listYears(); // the numbers of books
-  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], undated, paper, size, credit: $("credit").checked, together: $("together").checked, route: $("route").checked, kinds: $("kinds").checked })); } catch { /* a private window */ }
+  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], undated, ...(theirs.size && { theirs: [...theirs] }), paper, size, credit: $("credit").checked, together: $("together").checked, route: $("route").checked, kinds: $("kinds").checked })); } catch { /* a private window */ }
 }
 
 // ---- the list ----
@@ -124,27 +124,29 @@ function listYears() { // in both menus
   for (const menu of YEARS) menu.replaceChildren(...[...years.keys()].sort().reverse().map((y) => new Option(`${y} (${years.get(y).length})`, y, y === here, y === here)));
   if (!here) for (const menu of YEARS) menu.selectedIndex = -1; // the year on the screen has a name of its own
 }
-function take(found, where, more = "", nothing = `There is no finished book ${where}.`) {
+function take(found, where, more = "", nothing = `There is no finished book ${where}.`, all = found) { // all: together with what was here before
   const lost = found.undated.length;
   if (!found.years.size && !lost) throw new Error(nothing);
-  years = lost ? fillYears(found.years, new Date().getFullYear()) : found.years; undated = found.undated;
-  openYear(found.years.size ? frontYear(years) : String(new Date(Date.now() - 31 * 864e5).getFullYear())); // in January most people still look back
+  years = all.undated.length ? fillYears(all.years, new Date().getFullYear()) : all.years; undated = all.undated;
+  openYear(found.years.size ? frontYear(found.years) : String(new Date(Date.now() - 31 * 864e5).getFullYear())); // in January most people still look back
   const many = years.get(year).length;
   say(many ? `${many} ${many === 1 ? "book" : "books"} in ${year}.` + more + (lost ? ` ${lost} ${lost === 1 ? "book has" : "books have"} no date. Choose a year and add ${lost === 1 ? "it" : "them"} below.` : "")
     : `No finished book ${where} has a date. Choose a year and add ${lost === 1 ? "the book" : `the ${lost} books`} below.`);
 }
-function bring(found) { // from the app for Licorice
+function bring(found, all) { // from the app for Licorice
   if (found.years.size) size = "x4";
-  take(found, "on this reader", " Each tent is a day or a week of reading. Licorice gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. If something is wrong, change it in the list.", "No book on this reader was open for ten minutes yet.");
+  theirs = new Map([...theirs, ...structuredClone(found.years)]);
+  take(found, "on this reader", " Each tent is a day or a week of reading. Licorice gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. If something is wrong, change it in the list.", "No book on this reader was open for ten minutes yet.", all);
 }
 function fromReader() { // the link in the app's code
   const found = booksFromLicorice(location.hash, Date.now() / 1000);
   if (!found) return;
   history.replaceState(null, "", HERE + location.search); // whoever gets this address later has other books
-  const mine = [[year, books], ...[...(years || [])].filter(([, list]) => list !== books), ["", undated]], theirs = [...found.years, ["", found.undated]], sample = [[year, CLASSICS.books]];
-  const safe = within(theirs, []) || within(mine, theirs) || (within(mine, sample) && within(sample, mine)); // whoever scans a code didn't choose to lose anything
-  if (!safe && !confirm("There is already a list of yours in this browser. Put the list of this reader in its place?")) { say("This is still the list you had here last time."); return; }
-  try { bring(found); } catch (e) { say(e.message, true); }
+  const mine = { years: new Map(years || []), undated };
+  if (![...mine.years.values()].includes(books) && ![[], CLASSICS.books].some((list) => same(books, list))) mine.years.set(year, books); // a list that was typed, or a year with a name of its own
+  const { clash, ...all } = join(mine, found, theirs); // whoever scans a code didn't choose to lose anything
+  if (clash.length && !confirm(`There is already another list for ${clash.join(", ")} in this browser. Put the books of this reader in its place?`)) { say("This is still the list you had here last time."); return; }
+  try { bring(found, all); } catch (e) { say(e.message, true); }
 }
 async function openFile(file) {
   if (!file) return;
@@ -246,6 +248,7 @@ async function start() {
     if (kept.credit === false) $("credit").checked = false;
     try { years = kept.years ? new Map(kept.years.map(([y, list]) => [String(y), clean(y, list, 5000).books])) : null; } catch { years = null; }
     try { undated = clean("", kept.undated, 5000).books; } catch { undated = []; } // an older version of this page kept none
+    try { theirs = new Map(kept.theirs); } catch { theirs = new Map(); }
     if (years) { if (years.has(year)) books = years.get(year); listYears(); }
     if (!guest) say("This is the list you had here last time.");
   } else { year = CLASSICS.year; books = structuredClone(CLASSICS.books); }

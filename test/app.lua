@@ -14,12 +14,16 @@ local function answer(name, list) return function(...) now = now + (scene.slow o
 local public = things{
     path = "/Public",
     exists = function(name) return files[name] ~= nil end,
-    read = function(name) if not files[name] then return nil, "not_found" end; if broken.read then return nil, "limit_exceeded" end; return files[name] end,
+    read = function(name, from, long)
+        if not files[name] then return nil, "not_found" end
+        if broken.read or (long or #files[name]) > 65536 then return nil, "limit_exceeded" end
+        return files[name]:sub((from or 0) + 1, (from or 0) + (long or 65536))
+    end,
     write = function(name, text) if broken.write then return nil, "io_error" end; files[name] = text; tell("file", name, text); return true end,
 }
 ctx = things{
     invalidate = function() dirty = true end, after = function(ms, f) assert(type(f) == "function"); waiting[#waiting + 1] = { now + ms, f }; return things{ cancel = function() end } end,
-    clock = things{ millis = function() return now end }, budget = things{ extend = function() end },
+    clock = things{ millis = function() return now end, now = function() return scene.clock or { valid = true, year = 2027, month = 1, day = 20 } end }, budget = things{ extend = function() end },
     fonts = { small = font(20), medium = font(24), large = font(32) },
     device = things{ display = function() return { dark = scene.dark or false } end }, -- then the reader turns the whole screen round
     files = things{ path = "/AppFiles/portolan", folder = function(name) assert(name == "Public"); if broken.folder then return nil, "denied" end; return public end },

@@ -34,7 +34,12 @@ end
 
 local function words(v) return type(v) == "string" and v or "" end -- one odd entry must not cost the others
 local function amount(v) return type(v) == "number" and v or 0 end
-local function day(v) return words(v):match("^20[2-9]%d%-[01]%d%-[0-3]%d") or "" end -- any other one comes from a wrong clock
+local function long(y, m) return m == 2 and (y % 4 == 0 and 29 or 28) or 30 + (m + m // 8) % 2 end -- days of a month
+local function day(v) -- any other one comes from a wrong clock
+    local y, m, d = words(v):match("^(20[2-9]%d)%-(%d%d)%-(%d%d)")
+    y, m, d = tonumber(y), tonumber(m), tonumber(d)
+    return y and m >= 1 and m <= 12 and d >= 1 and d <= long(y, m) and v:sub(1, 10) or ""
+end
 
 local function look_up() -- returns the books in the order of the reader
     local books, by_id, first, last = {}, {}, "9999-12", ""
@@ -60,8 +65,8 @@ local function look_up() -- returns the books in the order of the reader
     local y, m = tonumber(first:sub(1, 4)), tonumber(first:sub(6, 7))
     while ("%04d-%02d"):format(y, m) <= last do -- one month at a time, a year of days would fill the memory
         rest()
-        local month, long = ("%04d-%02d-"):format(y, m), m == 2 and (y % 4 == 0 and 29 or 28) or 30 + (m + m // 8) % 2
-        for _, d in ipairs(ctx.reader:book_days(month .. "01", month .. long)) do
+        local month = ("%04d-%02d-"):format(y, m)
+        for _, d in ipairs(ctx.reader:book_days(month .. "01", month .. long(y, m))) do
             local book = by_id[d.id]
             if book and amount(d.sec) >= WORTH_A_DAY and day(d.date) ~= "" then book.days[#book.days + 1] = day(d.date) end
         end
@@ -101,20 +106,23 @@ local function as_it_is(title) return title end
 
 local function save(books) -- returns what went wrong
     local folder = ctx.files:folder(FOLDER)
-    if folder:exists(FILE) and not (folder:read(FILE) or ""):find("url=" .. PAGE, 1, true) then return "There is another " .. FILE .. " in the folder " .. FOLDER .. ". Rename it, then open this app again." end
+    if folder:exists(FILE) and not (folder:read(FILE, 0, 4096) or ""):find("url=" .. PAGE, 1, true) then return "There is another " .. FILE .. " in the folder " .. FOLDER .. ". Rename it, then open this app again." end
     local all = link(books, as_it_is)
     assert(folder:write(FILE, HTML:format(all, all)))
 end
 
 local function gather()
-    local by_name, all = {}, {}
+    local by_name, all, now = {}, {}, ctx.clock:now()
+    local today = now.valid and ("%d-%02d-%02d"):format(now.year, now.month, now.day) or "9999"
     for _, book in ipairs(look_up()) do
         rest()
         if book.title ~= "" then
             local days = #book.days > 0 and book.days or book.ends
             book.dates, all[#all + 1] = dates(days), book
             if days[1] then
-                local name = days[#days]:sub(1, 4) -- a book belongs to the year in which it was read last
+                local last = #days
+                while last > 1 and days[last] > today do last = last - 1 end -- the page doesn't believe days in the future either
+                local name = days[last]:sub(1, 4) -- a book belongs to the year in which it was read last
                 local year = by_name[name]
                 if not year then year = { name = name, books = {}, seconds = 0 }; by_name[name] = year; years[#years + 1] = year end
                 year.books[#year.books + 1], year.seconds = book, year.seconds + book.sec

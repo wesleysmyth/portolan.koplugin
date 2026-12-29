@@ -78,7 +78,7 @@ export function frontYear(years) {
 
 // Where dates are lost, whole years may be missing. So all from the oldest one on can be chosen, at least five and at most 31.
 export function fillYears(years, thisYear) {
-  const oldest = Math.min(thisYear - 4, ...[...years.keys()].map(Number)), all = new Map(years);
+  const oldest = Math.min(thisYear - 4, ...[...years.keys()].map(Number).filter((y) => y > 0)), all = new Map(years);
   for (let y = Math.max(oldest, thisYear - 30); y <= thisYear; y++) if (!all.has(String(y))) all.set(String(y), []);
   return all;
 }
@@ -132,8 +132,13 @@ export function clean(year, books, most = 400) { // lists from links and from an
   return { year: words(year, 14), books: books.slice(-most).map((b) => ({ title: words(b.title, 300), author: words(b.author, 120), pages: whole(b.pages), status: STATUS.includes(b.status) ? b.status : "complete",
     ...(b.on ? { on: [b.on].flat().filter((d) => Number.isInteger(d) && d > 0 && d < 1e8) } : b.days != null && { days: whole(b.days) }), ...(b.read != null && { read: Math.max(0, Math.min(1, +b.read || 0)) }), ...(KIND.includes(b.kind) && { kind: b.kind }) })).filter((b) => b.title) };
 }
-// Whether everything in `some` is also in `all`, so that nobody misses it. Both are pairs of year and books, like a Map of years. A book that was changed is another one
-export function within(some, all) {
-  const flat = (pairs) => [...pairs].flatMap(([year, books]) => clean(year, books, 5000).books.map((b) => JSON.stringify([year, b]))), there = new Set(flat(all));
-  return flat(some).every((b) => there.has(b));
+// Puts the years that a reader knows into a list that is already there. Both are { years: Map(year -> books), undated }, `sent` holds the years as this reader gave them last time.
+// Returns the same with `clash`: the years in which something would be lost that was made by hand or came from somewhere else
+const inside = (books) => clean("", books || [], 5000).books.map((b) => JSON.stringify(b)).sort().join("\n");
+export const same = (some, others) => inside(some) === inside(others);
+export function join(mine, found, sent = new Map()) {
+  const older = (old, now) => { const titles = new Set(now.map((b) => b.title)); return old.every((b) => titles.has(b.title)); }; // a reader forgets no book, so one that is missing means another reader
+  const clash = [...found.years].filter(([year, now]) => { const old = mine.years.get(year); return !same(old, []) && !same(old, now) && !(same(old, sent.get(year)) && older(old, now)); }).map(([year]) => year);
+  const known = new Set(found.undated.map((b) => b.title + "\n" + b.author));
+  return { clash, years: new Map([...mine.years, ...found.years]), undated: [...mine.undated.filter((b) => !known.has(b.title + "\n" + b.author)), ...found.undated] };
 }
