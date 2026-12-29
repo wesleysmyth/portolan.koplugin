@@ -3,8 +3,10 @@
 import { firstOf } from "./lists.js";
 import { dayOf, tidy } from "./statistics.js";
 
-const WORTH_A_DAY = 60, WORTH_A_MAP = 600, FIRST = Date.UTC(2025) / 1000; // seconds. An older day comes from a clock that nobody had set
+export const WORTH_A_MAP = 600; // seconds
+const WORTH_A_DAY = 60, FIRST = Date.UTC(2025) / 1000; // seconds. An older day comes from a clock that nobody had set
 const PAGES_AN_HOUR = 50, LEAST_SHARE = 0.05, FAR_ENOUGH = 0.9; // the last tenth is often notes and advertising
+export const pagesFor = (secs, share) => Math.round(secs / 3600 * PAGES_AN_HOUR / Math.max(LEAST_SHARE, share)); // of the whole book, if somebody read this share of it in this time
 const LONGEST = 80; // bytes of a title. What is longer has lost its end
 
 function sessionsIn(text) { // null if it is another file
@@ -34,8 +36,8 @@ function bookOf(all) {
   if (sum(read) < WORTH_A_MAP) return null;
   const far = Math.max(...read.map((s) => s.to)), once = read.slice(0, read.findIndex((s) => s.to === far) + 1), done = far >= FAR_ENOUGH;
   const seen = done && sum(read) <= 1.5 * sum(once) ? once : read; // who looks something up later has not read it again
-  const share = Math.max(LEAST_SHARE, far - Math.min(...once.map((s) => s.from))), { title } = all.at(-1);
-  return { last: seen.at(-1), book: { title, author: all.map((s) => authorIn(s.path, title)).find(Boolean) || "", pages: Math.round(sum(once) / 3600 * PAGES_AN_HOUR / share), status: done ? "complete" : "paused", read: done ? 1 : far, on: [...new Set(seen.map((s) => s.day))] } };
+  const { title } = all.at(-1);
+  return { last: seen.at(-1), book: { title, author: all.map((s) => authorIn(s.path, title)).find(Boolean) || "", pages: pagesFor(sum(once), far - Math.min(...once.map((s) => s.from))), status: done ? "complete" : "paused", read: done ? 1 : far, on: [...new Set(seen.map((s) => s.day))] } };
 }
 
 // Returns { years: Map(year -> books in the order of reading), undated } like booksFrom in lists.js, or null if this is no history of CrossPoint. now: in seconds
