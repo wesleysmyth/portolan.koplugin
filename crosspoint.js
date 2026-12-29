@@ -19,11 +19,12 @@ const dayIn = ({ start, tz }) => (tz ? +new Date((start + tz * 60) * 1000).toISO
 
 const nameOf = (path) => tidy(path).split("/").at(-1).replace(/\.\w+$/, "").trim();
 const plain = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const writer = (part) => (!part || /\d|^unknown$|\bedition\b/i.test(part) ? "" : firstOf(part.split(" & ")[0].replace(/^(\S+), ([^,]+)$/, "$2 $1"))); // a part of the name of a file, if it can be an author
 function authorIn(path, title) { // from "Title - Author" or "Author - Title"
   const parts = nameOf(path).split(" - "), cut = new TextEncoder().encode(title).length > LONGEST - 4, is = (part) => cut ? plain(part).startsWith(plain(title)) : plain(part) === plain(title);
   for (let i = 1; i < parts.length; i++) {
     const [left, right] = [parts.slice(0, i).join(" - "), parts.slice(i).join(" - ")], rest = is(left) ? right : is(right) ? left : "";
-    if (rest && !/\d|^unknown$|\bedition\b/i.test(rest)) return firstOf(rest.split(" & ")[0].replace(/^(\S+), ([^,]+)$/, "$2 $1"));
+    if (writer(rest)) return writer(rest);
   }
   return "";
 }

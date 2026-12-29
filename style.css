@@ -73,3 +73,4 @@ dl { margin: 10px 0; } dl div { padding: 7px 0; border-top: 1px solid var(--line
 #guest { border-left: 4px solid var(--red); padding-left: 16px; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+#app ~ figure { margin: 16px 0; } #app ~ figure img { display: block; width: 100%; max-width: 362px; height: auto; border: 1px solid var(--line); border-radius: 6px; } /* the app in the guide for the Xteink */

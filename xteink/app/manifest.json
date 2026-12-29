@@ -1,0 +1,10 @@
+{
+  "app_id": "portolan",
+  "display_name": "Portolan",
+  "version": "1.0",
+  "author": "wesleysmyth",
+  "description": "The books you read as an old sea chart, with an island for every book. Scan the code or open the file, and Portolan draws your year.",
+  "entry": "index.lua",
+  "api": "2.33",
+  "permissions": ["reader", "folders"]
+}

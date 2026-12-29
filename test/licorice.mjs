@@ -35,6 +35,18 @@ test("the file that the app writes for a computer is read, too", () => {
   assert.deepEqual([...booksFromLicorice(file, NOW).years.keys()], ["2026"]);
 });
 
+test("without an author the title is the name of a file, and often says who wrote it", () => {
+  const names = { "Emma - Jane Austen": ["Emma", "Jane Austen"], "Dune_ Messiah - Herbert, Frank": ["Dune Messiah", "Frank Herbert"], "Spider-Man - A - B - Stan Lee & Steve Ditko": ["Spider-Man - A - B", "Stan Lee"],
+    "Catch - 22": ["Catch - 22", ""], "Kim - Unknown": ["Kim - Unknown", ""], "Emma": ["Emma", ""], " - Emma": ["- Emma", ""] };
+  for (const [name, [title, author]] of Object.entries(names)) { const got = one(encodeURIComponent(name) + "~~f~480~261216"); assert.deepEqual([got.title, got.author], [title, author]); }
+  assert.equal(one("Emma+-+A+Novel~Jane+Austen~f~480~261216").title, "Emma - A Novel", "with an author the title is the real one");
+});
+
+test("where nobody knows how far a book was read, half of it is assumed", () => {
+  const { read: far, status, pages } = one("Emma~~~60~261216");
+  assert.deepEqual([far, status, pages], [0.5, "reading", 100]);
+});
+
 test("another file or link is not taken for one", () => {
   for (const text of ["", "Title,Author\nEmma,Jane Austen", "https://example.org/#c=abc", "licorice"]) assert.equal(booksFromLicorice(text, NOW), null);
 });

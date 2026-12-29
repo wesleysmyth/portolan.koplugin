@@ -6,6 +6,7 @@ import { booksFromKindle, booksFromSessions } from "./kindle.js";
 import { KINDS } from "./kinds.js";
 import { booksFromKobo, isKobo } from "./kobo.js";
 import { booksFromLibby } from "./libby.js";
+import { booksFromLicorice } from "./licorice.js";
 import { booksFrom, clean, fillYears, frontYear, pack, textOf, unpack } from "./lists.js";
 import { fontsFor, paint, PAPERS, readable } from "./picture.js";
 import { booksFromStatistics } from "./statistics.js";
@@ -51,6 +52,7 @@ async function redraw() {
   $("done").textContent = trouble || [fit, none].filter(Boolean).join(" ");
 }
 let soon;
+const remembered = () => { try { return JSON.parse(localStorage.getItem(KEPT)); } catch { return null; } }; // null also in a private window
 function changed(wait = 350) {
   clearTimeout(soon); soon = setTimeout(redraw, wait);
   if (years) listYears(); // the numbers of books
@@ -131,6 +133,18 @@ function take(found, where, more = "", nothing = `There is no finished book ${wh
   say(many ? `${many} ${many === 1 ? "book" : "books"} in ${year}.` + more + (lost ? ` ${lost} ${lost === 1 ? "book has" : "books have"} no date. Choose a year and add ${lost === 1 ? "it" : "them"} below.` : "")
     : `No finished book ${where} has a date. Choose a year and add ${lost === 1 ? "the book" : `the ${lost} books`} below.`);
 }
+function bring(found) { // from the app for Licorice
+  if (found.years.size) size = "x4";
+  take(found, "on this reader", " Each tent is a day or a week of reading. Licorice gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. If something is wrong, change it in the list.", "No book on this reader was open for ten minutes yet.");
+}
+function fromReader() { // the link in the app's code
+  const found = booksFromLicorice(location.hash, Date.now() / 1000);
+  if (!found) return;
+  history.replaceState(null, "", HERE + location.search); // whoever gets this address later has other books
+  const known = new Set([...found.years.values()].flat().map((b) => b.title)), here = remembered() ? [...(years?.values() || [books]), undated].flat() : [], own = here.filter((b) => b.title.trim() && !known.has(b.title)).length;
+  if (found.years.size && own && !confirm(`Your list here has ${own === 1 ? "a book" : `${own} books`} that this reader doesn’t have. Put the reader’s list in its place?`)) { say("This is still the list you had here last time."); return; }
+  try { bring(found); } catch (e) { say(e.message, true); }
+}
 async function openFile(file) {
   if (!file) return;
   try {
@@ -142,8 +156,9 @@ async function openFile(file) {
     else if (isDatabase(bytes)) take(booksFromStatistics(bytes), "in these statistics", " Each tent is a day or a week of reading. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list.", "No book in these statistics was open for ten minutes yet.");
     else if (isZip(bytes)) take(await booksFromKindle(bytes), "in this Kindle history", FROM_KINDLE, NOTHING_ON_KINDLE);
     else {
-      const text = textOf(bytes), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text), history = booksFromCrossPoint(text, Date.now() / 1000);
-      if (history) take(history, "in this history", " Each tent is a day or a week of reading. CrossPoint gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. A book counts as finished when you got past nine tenths of it. If that is wrong, change it in the list.", "No book in this history has ten minutes of reading yet.");
+      const text = textOf(bytes), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text), history = booksFromCrossPoint(text, Date.now() / 1000), reader = booksFromLicorice(text, Date.now() / 1000);
+      if (reader) bring(reader);
+      else if (history) take(history, "in this history", " Each tent is a day or a week of reading. CrossPoint gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. A book counts as finished when you got past nine tenths of it. If that is wrong, change it in the list.", "No book in this history has ten minutes of reading yet.");
       else if (sessions) take(sessions, "in this table", FROM_KINDLE + " This table alone doesn’t say who wrote a book and whether you finished it, so all count as finished. The whole Kindle.zip knows both.", NOTHING_ON_KINDLE);
       else if (loans) take(loans, "in this timeline", " Libby knows what you borrowed, not what you finished, so take out what you didn’t read. It has no page counts, so all islands get the same size until you type them in.", "There is no loan in this Libby timeline. If you had filtered it, export it again without the filter.");
       else take(booksFrom(text, new Date().getFullYear()), "in this file");
@@ -221,7 +236,7 @@ async function start() {
   const sent = /^#c=([\w-]+)$/.exec(location.hash);
   if (sent) try { kept = await unpack(sent[1]); guest = kept.books.length > 0; } catch { kept = null; }
   const broken = location.hash.startsWith("#c=") && !guest;
-  if (!guest) try { kept = JSON.parse(localStorage.getItem(KEPT)); kept = { ...kept, ...clean(kept.year, kept.books, 5000) }; } catch { kept = null; }
+  if (!guest) try { kept = remembered(); kept = { ...kept, ...clean(kept.year, kept.books, 5000) }; } catch { kept = null; }
   $("together").checked = kept?.together === true; $("route").checked = kept?.route === true; $("kinds").checked = kept?.kinds === true;
   if (kept?.books?.length || kept?.undated?.length || kept?.years?.some?.((y) => y?.[1]?.length)) {
     year = kept.year; books = kept.books; days = kept.days ?? null;
@@ -236,5 +251,5 @@ async function start() {
   if (broken) say("The chart in this link can’t be read. Maybe a piece of the link is missing.", true);
   show(); redraw();
 }
-addEventListener("hashchange", () => { guest = false; start(); });
-start().then(fromHardcover);
+addEventListener("hashchange", () => { guest = false; start().then(fromReader); });
+start().then(fromReader).then(fromHardcover);

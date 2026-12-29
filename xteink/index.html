@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Xteink X4 and X3 sleep screen from the books you read (CrossPoint, Licorice)</title>
-<meta name="description" content="Turn your reading year into an old sea chart and use it as the sleep screen of an Xteink X4, X3, X4 Pro or X4 Classic, with CrossPoint or Licorice. Reads CrossPoint’s own reading history, too. Free, and nothing is uploaded.">
+<meta name="description" content="Turn your reading year into an old sea chart and use it as the sleep screen of an Xteink X4, X3, X4 Pro or X4 Classic, with CrossPoint or Licorice. The reader itself knows what you read. Free, and nothing is uploaded.">
 <link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/xteink/">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/xteink/">
 <meta property="og:title" content="A sleep screen from the books you read">
-<meta property="og:description" content="Turn your reading year into an old sea chart and use it as the sleep screen of an Xteink X4, X3, X4 Pro or X4 Classic, with CrossPoint or Licorice. Reads CrossPoint’s own reading history, too. Free, and nothing is uploaded.">
+<meta property="og:description" content="Turn your reading year into an old sea chart and use it as the sleep screen of an Xteink X4, X3, X4 Pro or X4 Classic, with CrossPoint or Licorice. The reader itself knows what you read. Free, and nothing is uploaded.">
 <meta property="og:image" content="https://wesleysmyth.github.io/portolan.koplugin/social.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -33,7 +33,7 @@
   <section id="open">
     <h2>How to get it on the reader</h2>
     <ol>
-      <li>Open Portolan and press <i>Open your list of books</i>. It reads what Goodreads, StoryGraph, Kindle, Kobo, Libby and others give you, and also the history of the Xteink itself (see below). Or type your books.</li>
+      <li>Open Portolan and press <i>Open your list of books</i>. It reads what Goodreads, StoryGraph, Kindle, Kobo, Libby and others give you, and also what the Xteink itself has counted, with <a href="#app">Licorice</a> or <a href="#crosspoint">CrossPoint</a>. Or type your books.</li>
       <li>Under <i>Size</i> choose <i>Xteink X4</i> or <i>Xteink X3</i>. The X4 Pro and the X4 Classic have the same screen size as the X4. The night paper gives white lines on black.</li>
       <li>Press <i>Save the picture</i>. The file has to be called exactly <code>sleep.bmp</code>, so rename it if your browser made <code>sleep (1).bmp</code> of it.</li>
       <li>Copy it to the top folder of the SD card. You can leave the card in: open <i>File Transfer</i> on the reader, join your Wi-Fi, open the address that it shows, and upload the file in the file manager. It doesn’t replace an older <code>sleep.bmp</code>, so rename or delete that one first.</li>
@@ -50,9 +50,20 @@
       <li>Press the power button. The chart stays on the screen.</li>
     </ol>
     <p>These are the words of the X4 Classic in November 2026. For the X4 Pro, <a href="https://einktools.com/guides/xteink-licorice" rel="noopener">the guide of einktools</a> says: open <i>All Files</i>, <i>Wallpapers</i>, press and hold the picture and choose <i>Set as Wallpaper</i>.</p>
-    <p>Licorice counts your reading, too, but Portolan can’t read that yet. For now your books come from a book site, a Kindle, a Kobo or Libby, or you type them.</p>
 
-    <h2>Let the reader say what you read</h2>
+    <h2 id="app">An app for Licorice that knows your books</h2>
+    <p>Licorice counts which books you read, on which days and how long. A small app hands that to Portolan, so there is nothing to export and nothing to type.</p>
+    <ol>
+      <li>Download <a href="portolan.xtapp" download>portolan.xtapp</a> and copy it to the SD card.</li>
+      <li>On the reader open <i>Folder</i>, press <i>Select</i> on the file and confirm. On the X4 Pro the place is called <i>All Files</i>, and the filter has to be <i>All</i>.</li>
+      <li>Open <i>InkApp</i> and <i>Portolan</i>. Scan the code with your phone, and the chart of your year appears.</li>
+      <li>For the sleep screen connect the reader to a computer and open <code>Portolan.html</code> in the folder <code>Public</code>. The chart comes in the right size, so save it straight into the folder <code>wallpaper</code>.</li>
+    </ol>
+    <figure><a href="../#licorice=/Dracula~Bram+Stoker~f~501~260105ADDDDDB/The+Time+Machine~H.+G.+Wells~f~141~260202DB/Pride+and+Prejudice~Jane+Austen~f~518~260211CBDBAAAC/Treasure+Island~Robert+Louis+Stevenson~f~373~260301CABDAD/Ulysses~James+Joyce~20~187~260320DCC/Frankenstein~Mary+Shelley~f~336~260402CDDDAA/The+War+of+the+Worlds~H.+G.+Wells~f~230~260423BDB/Jane+Eyre~Charlotte+Bront%C3%AB~f~638~260505BCBCCCDDACA/The+Hound+of+the+Baskervilles~Arthur+Conan+Doyle~f~307~260605DCBB/Emma~Jane+Austen~f~568~260619DBDDCBADB/Heart+of+Darkness~Joseph+Conrad~f~134~260718A/Great+Expectations~Charles+Dickens~f~652~260721AAACCBCADD/Moby-Dick~Herman+Melville~55~475~260817CCBDDCACC"><img src="app.png" width="480" height="800" loading="lazy" alt="The app on the reader: 2026, 13 books, 84 hours, a large square code to scan and three short sentences"></a><figcaption>The app with a made-up sample. Scan this code or press it to see the chart.</figcaption></figure>
+    <p>A code has room for about 15 books. If a year has more, the app says so, and the file has them all. The buttons for left and right lead to other years. A book counts from ten minutes on.</p>
+    <p>The app needs Licorice 20261124 or newer. It can read your statistics and write into the folder <code>Public</code>, where it only makes this one file. It doesn’t ask for the right to use the network. <a href="https://github.com/wesleysmyth/portolan.koplugin/blob/gh-pages/xteink/app/index.lua">Its code</a> is short and open.</p>
+
+    <h2 id="crosspoint">CrossPoint can say what you read</h2>
     <p>Since version 2.1.0 of December 2026, CrossPoint keeps a history of your reading: the book, the time, how long and how far. Portolan draws your books and reading days from it.</p>
     <ol>
       <li>Open <i>File Transfer</i> on the reader and join your Wi-Fi.</li>
@@ -64,12 +75,12 @@
     <p>The history begins with 2.1.0, so for 2026 it knows only the last two weeks. For the whole year take the list from your book site. The chart of 2027 can come from the reader.</p>
 
     <h2>What the chart knows</h2>
-    <p>CrossPoint gives no page counts, so the size of a book is a guess: 50 pages for each of your hours, and more where you read only a part of it. A book counts as finished when you got past nine tenths of it. The history doesn’t name the authors either. Portolan takes them from file names that are made of title and author, like <code>Dracula - Bram Stoker.epub</code>. You can change all of it in the list.</p>
+    <p>CrossPoint and Licorice give no page counts, so the size of a book is a guess: 50 pages for each of your hours, and more where you read only a part of it. With CrossPoint a book counts as finished when you got past nine tenths of it. Its history doesn’t name the authors either. Portolan takes them from file names that are made of title and author, like <code>Dracula - Bram Stoker.epub</code>. You can change all of it in the list.</p>
     <h2>Is that safe?</h2>
-    <p>The history lists the titles, the file names and the times of what you read. It is read in your browser and not sent anywhere. Portolan writes nothing to your reader, you copy the picture yourself.</p>
+    <p>The history lists the titles, the file names and the times of what you read. It is read in your browser and not sent anywhere. The same goes for the link in the code of the app: your books stand behind its <code>#</code>, and browsers keep that part to themselves. The page writes nothing to your reader, you copy the picture yourself.</p>
     <h2>Not yet seen on a real one</h2>
     <p>We have no such reader. We ran CrossPoint 2.1.0, unchanged, in <a href="https://github.com/serialx/eink-qemu" rel="noopener">an emulator</a> of the X3 and the X4. Every point of the sleep picture was right, and Portolan opened the history that the X3 wrote. But nobody has told us yet how the picture looks on the glass, so please <a href="https://github.com/wesleysmyth/portolan.koplugin/issues/new?template=device.yml">tell us</a>, with a photo if you can. On an X4 Pro or X4 Classic the two greys can be lighter or darker than here, because their screens differ.</p>
-    <p>We also ran Licorice 20261124 of the X4 Classic there. The chart was the lock screen, with every point right, on one of the three kinds of screen that the emulator knows for this reader. On the other two it can’t show the greys of Licorice, not even those of a plain test picture. We haven’t tried Licorice on an X4 Pro.</p>
+    <p>We also ran Licorice 20261124 of the X4 Classic there. The chart was the lock screen, with every point right, on one of the three kinds of screen that the emulator knows for this reader. On the other two it can’t show the greys of Licorice, not even those of a plain test picture. The app ran there as well, from the first page of a book to the chart in the browser. We haven’t tried any of it on an X4 Pro.</p>
     <h2>Another reader?</h2>
     <p>There are also guides for <a href="../goodreads/">Goodreads</a>, <a href="../storygraph/">StoryGraph</a>, <a href="../kindle/">Kindle</a>, <a href="../kobo/">Kobo</a> and <a href="../libby/">Libby</a>. <a href="../">Portolan</a> also reads Hardcover, BookWyrm, LibraryThing, Openreads and KOReader, or you type your books.</p>
     <p>Free and <a href="https://github.com/wesleysmyth/portolan.koplugin">open source</a>, made with Claude, which wrote most of the code. Not made by Xteink or the CrossPoint project and not connected with them.</p>
