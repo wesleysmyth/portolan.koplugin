@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "apps": [
+    {
+      "app_id": "portolan",
+      "name": "Portolan",
+      "version": "1.0",
+      "description": "The books you read as an old sea chart, with an island for every book. Scan the code or open the file on a computer to see your year, and save it as a lock screen. Tried on an emulated X4 Classic only. No account, nothing is uploaded.",
+      "devices": ["X4 Pro", "X4 Classic"],
+      "category": "read",
+      "package": "https://wesleysmyth.github.io/portolan.koplugin/xteink/portolan.xtapp",
+      "icon": "https://wesleysmyth.github.io/portolan.koplugin/xteink/app/icon.png",
+      "screenshots": ["https://wesleysmyth.github.io/portolan.koplugin/xteink/sleep.png", "https://wesleysmyth.github.io/portolan.koplugin/xteink/app.png"],
+      "firmware": "26112401",
+      "homepage": "https://wesleysmyth.github.io/portolan.koplugin/xteink/#app",
+      "license": "MIT"
+    }
+  ]
+}
