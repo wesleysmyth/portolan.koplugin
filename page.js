@@ -21,8 +21,10 @@ const CLASSICS = { year: "2026", books: [["Dracula", "Bram Stoker", 418, "horror
   ["Moby-Dick", "Herman Melville", 720, "adventure", "reading"]].map(([title, author, pages, kind, status = "complete"]) => ({ title, author, pages, status, ...(kind && { kind }) })) }; // the kinds of the plugin's sample
 const own = Math.round(Math.min(screen.width, screen.height) * devicePixelRatio), tall = Math.round(Math.max(screen.width, screen.height) * devicePixelRatio);
 const phone = matchMedia("(pointer: coarse)").matches && tall / own > 1.6 && own >= 700;
+const CUSTOM = "choose <i>Custom</i> under Settings, Display, Sleep Screen."; // where CrossPoint asks for the picture
 const SIZES = { portrait: ["Portrait, 3:4", 1680, 2240], square: ["Square", 1800, 1800], phone: phone ? ["This phone’s wallpaper", own, tall] : ["Phone wallpaper", 1170, 2532], desktop: ["Desktop wallpaper", 2560, 1440], print: ["A4 for printing", 2480, 3508], reader: ["E-reader", 1264, 1680],
-  x4: ["Xteink X4 (CrossPoint)", 480, 800, true], x3: ["Xteink X3 (CrossPoint)", 528, 792, true] }; // true: a sleep picture for a panel with four greys
+  x4: ["Xteink X4 (CrossPoint, Licorice)", 480, 800, `With CrossPoint ${CUSTOM} With Licorice open the file on the reader, press Select and choose <i>Set as lock screen</i>.`],
+  x3: ["Xteink X3 (CrossPoint)", 528, 792, `On the reader ${CUSTOM}`] }; // with a last sentence: a sleep picture for a panel with four greys, and what to do on the reader
 
 let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false, days = null, undated = []; // days: only from a link; undated: books that wait for a year
 
@@ -196,7 +198,7 @@ $("save").addEventListener("click", async () => {
   try { file ??= await picture(); } catch (e) { $("done").textContent = e.message; return; }
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  $("done").innerHTML = (file.name === "sleep.bmp" ? "Saved. Copy <code>sleep.bmp</code> to the top folder of the SD card, and on the reader choose <i>Custom</i> under Settings, Display, Sleep Screen." : "Saved.") + ' Portolan is open source, <a href="https://github.com/wesleysmyth/portolan.koplugin">the code is on GitHub</a>.';
+  $("done").innerHTML = (file.name === "sleep.bmp" ? "Saved. Copy <code>sleep.bmp</code> to the top folder of the SD card. " + (made.panel || "") : "Saved.") + ' Portolan is open source, <a href="https://github.com/wesleysmyth/portolan.koplugin">the code is on GitHub</a>.';
 });
 if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] })) {
   $("share").hidden = false;
