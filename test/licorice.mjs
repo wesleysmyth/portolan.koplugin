@@ -52,8 +52,20 @@ test("another file or link is not taken for one", () => {
 });
 
 test("what is damaged is left out, and what is left still counts", () => {
-  const got = read("Emma~~f~480~261216", "%E9~~f~480~261216", "Kim~~f~480~261345", "Ulysses~~f~480~", "~~f~480~261216", "Dune~~f~x~261216", "Solaris~~f~9~261216", "Far+Away~~f~480~280101", "cut off~");
-  assert.deepEqual([...got.years.values()].flat().map((b) => b.title), ["Emma"]);
+  const got = read("Emma~~f~480~261216", "%E9~~f~480~261216", "~~f~480~261216", "Dune~~f~x~261216", "Solaris~~f~9~261216", "cut off~");
+  assert.deepEqual([...got.years.values(), got.undated].flat().map((b) => b.title), ["Emma"]);
+});
+
+test("a day that can't be, because the clock was wrong, doesn't take the other days or the book with it", () => {
+  assert.deepEqual(one("Emma~~f~480~261216A" + "-".repeat(7) + "B").on, [20261216, 20261217], "a day in the future");
+  assert.deepEqual(one("Emma~~f~480~000101" + "-".repeat(189) + "A").on.map((d) => Math.floor(d / 10000)), [2026], "2000, long before there was such a reader");
+});
+
+test("a book without a day that can be has no year, but it isn't lost", () => {
+  const got = read("Emma~Jane+Austen~f~480~", "Kim~~25~60~000101", "Dune~~f~480~280101", "Ulysses~~f~480~261345", "Walden~~f~480~261216");
+  assert.deepEqual([...got.years].map(([year, books]) => [year, books.map((b) => b.title)]), [["2026", ["Walden"]]]);
+  assert.deepEqual(got.undated[0], { title: "Emma", author: "Jane Austen", pages: 400, status: "complete", read: 1 }, "no days at all, so nobody adds them up");
+  assert.deepEqual(got.undated.map((b) => [b.title, b.status]), [["Emma", "complete"], ["Kim", "paused"], ["Dune", "complete"], ["Ulysses", "complete"]]);
 });
 
 test("a reader without a single book gives an empty list, not an error", () => {

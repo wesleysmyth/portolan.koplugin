@@ -132,3 +132,8 @@ export function clean(year, books, most = 400) { // lists from links and from an
   return { year: words(year, 14), books: books.slice(-most).map((b) => ({ title: words(b.title, 300), author: words(b.author, 120), pages: whole(b.pages), status: STATUS.includes(b.status) ? b.status : "complete",
     ...(b.on ? { on: [b.on].flat().filter((d) => Number.isInteger(d) && d > 0 && d < 1e8) } : b.days != null && { days: whole(b.days) }), ...(b.read != null && { read: Math.max(0, Math.min(1, +b.read || 0)) }), ...(KIND.includes(b.kind) && { kind: b.kind }) })).filter((b) => b.title) };
 }
+// Whether everything in `some` is also in `all`, so that nobody misses it. Both are pairs of year and books, like a Map of years. A book that was changed is another one
+export function within(some, all) {
+  const flat = (pairs) => [...pairs].flatMap(([year, books]) => clean(year, books, 5000).books.map((b) => JSON.stringify([year, b]))), there = new Set(flat(all));
+  return flat(some).every((b) => there.has(b));
+}

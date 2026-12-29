@@ -4,6 +4,8 @@ local PAGE, FOLDER, FILE = "https://wesleysmyth.github.io/portolan.koplugin/#lic
 local WORTH_A_BOOK, WORTH_A_DAY = 600, 60 -- seconds, as on the page
 local ROOM = 857 -- bytes. A longer text needs so many squares that fewer than four dots are left for each, too small for some phones
 local SLICE = 250 -- ms. The system closes an app that doesn't answer for a second
+local OLDEST = "2020-01" -- there was no such reader before
+local WAY = "connect the reader to a computer and open " .. FILE .. " in the folder " .. FOLDER .. "."
 local GAPS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 local HTML = [[
 <!DOCTYPE html>
@@ -30,28 +32,38 @@ local function number(date) -- counts the days, right from 1901 to 2099
     return 365 * y + y // 4 + (153 * (m - 3) + 2) // 5 + d
 end
 
+local function words(v) return type(v) == "string" and v or "" end -- one odd entry must not cost the others
+local function amount(v) return type(v) == "number" and v or 0 end
+local function day(v) return words(v):match("^20[2-9]%d%-[01]%d%-[0-3]%d") or "" end -- any other one comes from a wrong clock
+
 local function look_up() -- returns the books in the order of the reader
     local books, by_id, first, last = {}, {}, "9999-12", ""
     for _, b in ipairs(ctx.reader:all_books()) do
-        if b.sec >= WORTH_A_BOOK then
-            local book = { title = b.title, author = "", finished = b.finished, sec = b.sec, days = {}, ends = { b.first_date, b.last_date } }
-            books[#books + 1], by_id[b.id] = book, book
-            if b.first_date and b.first_date < first then first = b.first_date end
-            if b.last_date and b.last_date > last then last = b.last_date end
+        if amount(b.sec) >= WORTH_A_BOOK then
+            local book, from, to = { title = words(b.title), author = "", finished = b.finished, sec = b.sec, days = {}, ends = {} }, day(b.first_date), day(b.last_date)
+            books[#books + 1] = book
+            if b.id then by_id[b.id] = book end
+            for _, date in ipairs({ from, to }) do if date ~= "" then book.ends[#book.ends + 1] = date end end
+            if from < first then first = from end
+            if to > last then last = to end
         end
     end
+    if first < OLDEST then first = OLDEST end
     rest()
     for _, b in ipairs(ctx.reader:books()) do -- knows the author and the real title. all_books only has the name of the file, but nothing is missing there
         local book = by_id[b.id]
-        if book then book.title, book.author, book.percent = b.title, b.author or "", b.percent end
+        if book then
+            book.percent = tonumber(b.percent)
+            if words(b.title) ~= "" then book.title, book.author = b.title, words(b.author) end
+        end
     end
     local y, m = tonumber(first:sub(1, 4)), tonumber(first:sub(6, 7))
     while ("%04d-%02d"):format(y, m) <= last do -- one month at a time, a year of days would fill the memory
         rest()
         local month, long = ("%04d-%02d-"):format(y, m), m == 2 and (y % 4 == 0 and 29 or 28) or 30 + (m + m // 8) % 2
-        for _, day in ipairs(ctx.reader:book_days(month .. "01", month .. long)) do
-            local book = by_id[day.id]
-            if book and day.sec >= WORTH_A_DAY then book.days[#book.days + 1] = day.date end
+        for _, d in ipairs(ctx.reader:book_days(month .. "01", month .. long)) do
+            local book = by_id[d.id]
+            if book and amount(d.sec) >= WORTH_A_DAY and day(d.date) ~= "" then book.days[#book.days + 1] = day(d.date) end
         end
         y, m = y + m // 12, m % 12 + 1
     end
@@ -59,11 +71,16 @@ local function look_up() -- returns the books in the order of the reader
 end
 
 -- ---- what the page gets: /The+Lamp~Ada+Keeper~f~121~251231AB, see licorice.js ----
-local function plain(text) return (text:gsub("[^A-Za-z0-9_., -]", function(c) return ("%%%02X"):format(c:byte()) end):gsub(" ", "+")) end
+local function plain(name) return (name:gsub("[^A-Za-z0-9_., -]", function(c) return ("%%%02X"):format(c:byte()) end):gsub(" ", "+")) end
 
-local function short(title) return (title:gsub("(.): .*", "%1"):gsub("(.) %(.*", "%1")) end -- the chart has no room for a subtitle either
+local function short(title, author) -- the chart has no room for a subtitle either
+    local name, by
+    if author == "" then name, by = title:match("^(.+)( %- .+)$") end -- the name of a file, see licorice.js. It has _ in place of a colon
+    return ((name or title):gsub("(.)[:_] .*", "%1"):gsub("(.) %(.*", "%1")) .. (by or "")
+end
 
-local function dates(days) -- the first one, and a letter for each next one: A is the day after. A dash stands for 52 days
+local function dates(days) -- nothing if there is none. Otherwise the first one, and a letter for each next one: A is the day after. A dash stands for 52 days
+    if not days[1] then return "" end
     table.sort(days)
     local text, before = { (days[1]:gsub("%D", ""):sub(3)) }, number(days[1])
     for i = 2, #days do
@@ -76,7 +93,7 @@ end
 
 local function link(books, name) -- name: how to write a title
     local text = { PAGE }
-    for _, b in ipairs(books) do text[#text + 1] = ("/%s~%s~%s~%d~%s"):format(plain(name(b.title)), plain(b.author), b.finished and "f" or b.percent or "", b.sec // 60, b.dates) end
+    for _, b in ipairs(books) do text[#text + 1] = ("/%s~%s~%s~%d~%s"):format(plain(name(b.title, b.author)), plain(b.author), b.finished and "f" or b.percent or "", b.sec // 60, b.dates) end
     return table.concat(text)
 end
 
@@ -93,13 +110,15 @@ local function gather()
     local by_name, all = {}, {}
     for _, book in ipairs(look_up()) do
         rest()
-        local days = #book.days > 0 and book.days or book.ends
-        if days[1] then
-            book.dates = dates(days)
-            local name = days[#days]:sub(1, 4) -- a book belongs to the year in which it was read last
-            local year = by_name[name]
-            if not year then year = { name = name, books = {}, seconds = 0 }; by_name[name] = year; years[#years + 1] = year end
-            year.books[#year.books + 1], year.seconds, all[#all + 1] = book, year.seconds + book.sec, book
+        if book.title ~= "" then
+            local days = #book.days > 0 and book.days or book.ends
+            book.dates, all[#all + 1] = dates(days), book
+            if days[1] then
+                local name = days[#days]:sub(1, 4) -- a book belongs to the year in which it was read last
+                local year = by_name[name]
+                if not year then year = { name = name, books = {}, seconds = 0 }; by_name[name] = year; years[#years + 1] = year end
+                year.books[#year.books + 1], year.seconds = book, year.seconds + book.sec
+            end
         end
     end
     if #all == 0 then news = "No book was open for ten minutes yet. Read a little, then come back."; return end
@@ -109,6 +128,7 @@ local function gather()
     rest()
     local fine, what = pcall(save, all)
     trouble = fine and what or not fine and "The reader couldn't save the file for a computer. Is the card full?" or nil
+    if at == 0 then news = trouble or "This reader doesn't know on which days you read. To choose the year yourself, " .. WAY end
 end
 
 -- ---- the screen ----
@@ -145,17 +165,16 @@ function on_draw(_, g)
     g:clear(0)
     say(14, 44, "Portolan", "large")
     local year = years[at]
-    if not year then say(340, 120, news, "medium"); return end
+    if not year then say(300, 200, news, "medium"); return end
     local hours = year.seconds // 3600
     say(62, 34, ("%s  %s: %d %s, %d %s  %s"):format(years[at - 1] and "<" or "", year.name, #year.books, #year.books == 1 and "book" or "books", hours, hours == 1 and "hour" or "hours", years[at + 1] and ">" or ""), "medium")
-    local way = "connect the reader to a computer and open " .. FILE .. " in the folder " .. FOLDER .. "."
     if code then
         local size = code.width * (468 // code.width)
         g:image(code, (480 - size) // 2, 104 + (468 - size) // 2, { w = size, h = size, invert = ctx.device:display().dark }) -- stays black on white in dark mode, not every phone reads it the other way round
         say(586, 56, "Scan this with your phone, and every book becomes an island on a sea chart.", "small")
-        say(652, 84, trouble or "For the sleep screen " .. way, "small")
+        say(652, 84, trouble or "For the sleep screen " .. WAY, "small")
     else
-        say(250, 200, #year.books .. " books are too many for a code that a phone can read. " .. (trouble or "Instead " .. way), "medium")
+        say(250, 200, #year.books .. " books are too many for a code that a phone can read. " .. (trouble or "Instead " .. WAY), "medium")
     end
     say(742, 50, "Your list is only in the code and the file. Nothing is uploaded.", "small")
 end

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { KINDS } from "../kinds.js";
-import { booksFrom, clean, fillYears, frontYear, pack, parseCsv, sheetOf, textOf, through, unpack } from "../lists.js";
+import { booksFrom, clean, fillYears, frontYear, pack, parseCsv, sheetOf, textOf, through, unpack, within } from "../lists.js";
 
 const GOODREADS = `Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies
 1,"Dune (Dune, #1)",Frank Herbert,"Herbert, Frank",,"=""0441172717""","=""9780441172719""",5,4.27,Ace,Paperback,658,2019,1965,2026/03/02,2026/01/01,,,read,"Loved it,
@@ -211,4 +211,19 @@ test("nothing that is no known kind gets in, neither from a link nor from the ke
   assert.ok(chart.books.length === odd.length && chart.books.every((b) => !("kind" in b)), JSON.stringify(chart.books));
   for (const kind of ["toString", "Space", "", 3, ["love"]]) assert.ok(!("kind" in clean("", [{ title: "A", kind }]).books[0]), String(kind));
   assert.equal(clean("", [{ title: "A", kind: "love" }]).books[0].kind, "love");
+});
+
+test("a list is only within another one if nothing in it would be lost: not a year, a book, a page count or a symbol", () => {
+  const emma = { title: "Emma", author: "Jane Austen", pages: 400, status: "complete" }, kim = { title: "Kim", author: "Rudyard Kipling", pages: 200, status: "reading", read: 0.25, on: [20261220] }, reader = new Map([["2026", [emma, kim]]]);
+  for (const [why, mine, fine] of [
+    ["the same", [["2026", [kim, emma]]], true],
+    ["the same after it was kept in the browser", JSON.parse(JSON.stringify([["2026", [{ on: [20261220], ...kim }]]])), true],
+    ["fewer, and a line where nothing is typed yet", [["2026", [emma, { title: "", author: "", pages: 0, status: "complete" }]], ["", []]], true],
+    ["read again: the year before is lost", [["2025", [emma]], ["2026", [emma]]], false],
+    ["a year with a name of its own", [["Summer", [emma]]], false],
+    ["another book with this title", [["2026", [{ ...emma, author: "Alexander McCall Smith" }]]], false],
+    ["pages set right by hand", [["2026", [{ ...emma, pages: 474 }]]], false],
+    ["a symbol chosen by hand", [["2026", [{ ...emma, kind: "love" }]]], false],
+    ["a book that waits for a year", [["2026", [emma]], ["", [kim]]], false],
+  ]) assert.equal(within(mine, reader), fine, why);
 });

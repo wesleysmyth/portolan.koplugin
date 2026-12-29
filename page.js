@@ -7,7 +7,7 @@ import { KINDS } from "./kinds.js";
 import { booksFromKobo, isKobo } from "./kobo.js";
 import { booksFromLibby } from "./libby.js";
 import { booksFromLicorice } from "./licorice.js";
-import { booksFrom, clean, fillYears, frontYear, pack, textOf, unpack } from "./lists.js";
+import { booksFrom, clean, fillYears, frontYear, pack, textOf, unpack, within } from "./lists.js";
 import { fontsFor, paint, PAPERS, readable } from "./picture.js";
 import { booksFromStatistics } from "./statistics.js";
 import { isZip } from "./zip.js";
@@ -141,8 +141,9 @@ function fromReader() { // the link in the app's code
   const found = booksFromLicorice(location.hash, Date.now() / 1000);
   if (!found) return;
   history.replaceState(null, "", HERE + location.search); // whoever gets this address later has other books
-  const known = new Set([...found.years.values()].flat().map((b) => b.title)), here = remembered() ? [...(years?.values() || [books]), undated].flat() : [], own = here.filter((b) => b.title.trim() && !known.has(b.title)).length;
-  if (found.years.size && own && !confirm(`Your list here has ${own === 1 ? "a book" : `${own} books`} that this reader doesn’t have. Put the reader’s list in its place?`)) { say("This is still the list you had here last time."); return; }
+  const mine = [[year, books], ...[...(years || [])].filter(([, list]) => list !== books), ["", undated]], theirs = [...found.years, ["", found.undated]], sample = [[year, CLASSICS.books]];
+  const safe = within(theirs, []) || within(mine, theirs) || (within(mine, sample) && within(sample, mine)); // whoever scans a code didn't choose to lose anything
+  if (!safe && !confirm("There is already a list of yours in this browser. Put the list of this reader in its place?")) { say("This is still the list you had here last time."); return; }
   try { bring(found); } catch (e) { say(e.message, true); }
 }
 async function openFile(file) {

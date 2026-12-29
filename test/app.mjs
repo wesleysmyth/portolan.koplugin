@@ -90,6 +90,44 @@ test("a book without days counts on the days when it was begun and ended", { ski
   assert.deepEqual([...booksFromLicorice(run({ all, books, days: [] }).last.code, NOW).years.values()][0][0].on, [20261114, 20261120]);
 });
 
+test("a day with a wrong clock is left out, and the book keeps its other days", { skip }, () => {
+  for (const wrong of ["1970-01-01", "2000-01-01"]) {
+    const { last, files } = run(library({ Emma: ["Jane Austen", "f", { [wrong]: 30, "2026-11-14": 60, "2026-12-14": 60 }], Kim: ["", 25, { "2026-12-20": 60 }] }));
+    for (const text of [last.code, files[FILE]]) assert.deepEqual([...booksFromLicorice(text, NOW).years].map(([year, books]) => [year, books.map((b) => [b.title, b.on])]), [["2026", [["Emma", [20261114, 20261214]], ["Kim", [20261220]]]]], wrong);
+  }
+});
+
+test("a book whose days nobody knows is in the file, and the page asks for its year", { skip }, () => {
+  const emma = ["Jane Austen", "f", { "1970-01-01": 90 }], both = run(library({ Emma: emma, Kim: ["", "f", { "2026-12-20": 60 }] }));
+  assert.deepEqual(booksFromLicorice(both.files[FILE], NOW).undated.map((b) => [b.title, b.author]), [["Emma", "Jane Austen"]]); assert.deepEqual(list(both.last.code), [["2026", ["Kim"]]]);
+  const none = library({ Emma: emma }); for (const scene of [none, { ...none, all: none.all.map(({ first_date, last_date, ...b }) => b) }]) {
+    const { last, files } = run(scene); assert.equal(booksFromLicorice(files[FILE], NOW).undated.length, 1);
+    assert.equal(last.code, null); assert.doesNotMatch(last.text, /No book/, "there is one"); assert.match(last.text, /which days.*Portolan\.html/);
+    assert.match(run({ ...scene, broken: { write: true } }).last.text, /couldn.t save/, "and no promise without a file");
+  }
+});
+
+test("one odd entry in the statistics doesn't take the others with it", { skip }, () => {
+  const { all, books, days } = library({ Emma: ["Jane Austen", "f", { "2026-12-14": 90, "2026-12-16": 90 }], Kim: ["Rudyard Kipling", 50, { "2026-12-15": 90 }] }), without = (list, what, value) => list.map((b, i) => { if (i) return b; const { [what]: _, ...rest } = b; return value == null ? rest : { ...rest, [what]: value }; });
+  const got = (scene) => { const { last } = run(scene); assert.ok(last.code, last.text); return [...booksFromLicorice(last.code, NOW).years.values()][0].map((b) => [b.title, b.author, b.on.length].join()).sort(); }, EMMA = "Emma,Jane Austen,2", KIM = "Kim,Rudyard Kipling,1";
+  for (const [why, scene, want] of [
+    ["no time", { all: without(all, "sec"), books, days }, [KIM]],
+    ["no id: only the first and the last day are known", { all: without(all, "id"), books, days }, [EMMA, KIM]],
+    ["no id in the other list", { all, books: without(books, "id"), days }, [EMMA, KIM]],
+    ["a day without a time", { all, books, days: without(days, "sec") }, ["Emma,Jane Austen,1", KIM]],
+    ["no first day", { all: without(all, "first_date"), books, days }, [EMMA, KIM]],
+    ["an empty first day", { all: without(all, "first_date", ""), books, days }, [EMMA, KIM]],
+    ["a first day that is none", { all: without(all, "first_date", "never"), books, days }, [EMMA, KIM]],
+    ["a last day that is none", { all: without(all, "last_date", "never"), books, days }, [EMMA, KIM]],
+    ["a last day in 9999", { all: without(all, "last_date", "9999-12-31"), books, days }, [EMMA, KIM]],
+    ["no name anywhere", { all: without(all, "title"), books: without(books, "title"), days }, [KIM]],
+    ["no name of the file", { all: without(all, "title"), books, days }, [EMMA, KIM]],
+    ["an empty title: the name of the file has to do", { all, books: without(books, "title", ""), days }, [EMMA, KIM]],
+    ["no author", { all, books: without(books, "author"), days }, ["Emma,,2", KIM]],
+    ["no percent", { all, books: without([...books].reverse(), "percent"), days }, [EMMA, KIM]],
+  ]) assert.deepEqual(got(scene), want, why);
+});
+
 test("the code shows one year, each press or swipe leads to the next one, the file has them all", { skip }, () => {
   const year = (y, n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Book ${y}.${i}`, ["", "f", { [`${y}-01-0${i + 1}`]: 60 }]]));
   const scene = library({ ...year(2023, 3), ...year(2024, 3), ...year(2025, 4), ...year(2026, 3), ...year(2027, 1) }), touch = (x, y, gesture = "tap") => [{ type: "pointer", phase: "down", x, y }, { type: "pointer", phase: "up", gesture, x, y }];
@@ -111,6 +149,12 @@ test("subtitles go first when a year is too long for a code", { skip }, () => {
   const { last } = run(many(12, (i) => `Number ${i}: A Long Subtitle that Nobody Needs on a Sea Chart (The Unabridged Edition)`));
   assert.deepEqual(list(last.code)[0][1].sort(), Array.from({ length: 12 }, (_, i) => `Number ${i}`).sort());
   assert.ok(last.dots >= 4);
+});
+
+test("where only the name of the file is known, its author stays when the subtitle goes", { skip }, () => {
+  const names = ["Emma_ A Novel in Three Volumes", "Kim (Penguin Classics Deluxe Edition)", "Dune"], scene = library(Object.fromEntries([...names, ...Array.from({ length: 9 }, (_, i) => `Number ${i} (The Unabridged Edition with Notes)`)].map((title) => [title, ["Jane Austen", "f", { "2026-12-14": 90 }]])));
+  const got = [...booksFromLicorice(run({ ...scene, books: [] }).last.code, NOW).years.values()][0];
+  assert.deepEqual(got.slice(0, 3).map((b) => b.title), ["Emma", "Kim", "Dune"]); assert.ok(got.every((b) => b.author === "Jane Austen"));
 });
 
 test("a year that doesn't fit at all has no code, says so and names the file", { skip }, () => {
