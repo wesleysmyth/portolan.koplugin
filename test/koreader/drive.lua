@@ -261,6 +261,8 @@ function stories.chart()
     check(top().text == "https://github.com/wesleysmyth/portolan.koplugin", "nobody has to type that on a phone: it comes as a QR code", top().text)
     picture("about-code")
     if top().text then click(w / 2, h / 2) end
+    local cross = top().title_bar and top().title_bar.right_button -- KOReader's nightly builds since December 2026 close the code with this and not with any tap
+    if cross then click(cross.image.dimen.x + cross.image.dimen.w / 2, cross.image.dimen.y + cross.image.dimen.h / 2) end
     check(top().map ~= nil, "and a tap leads back to the chart")
 
     write("-- an author's books together")
