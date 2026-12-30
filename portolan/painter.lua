@@ -2,6 +2,7 @@
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Font = require("ui/font")
+local RenderImage = require("ui/renderimage")
 local TextWidget = require("ui/widget/textwidget")
 local Chart = require("portolan/chart")
 local Png = require("portolan/png")
@@ -95,6 +96,17 @@ function Painter.save(map, file, pause, addressed)
     local whole = f:close() and written -- what is still in memory gets written when the file is closed, and only then a full device shows
     if not whole then os.remove(file) end
     return whole and true or false
+end
+
+-- Reads what save has written without red tents, ready to show, or returns nil. The tents are given back their colour when it is shown.
+function Painter.load(file, w, h, weeks)
+    local ok, read = pcall(RenderImage.renderImageFile, RenderImage, file, false)
+    if not ok or not read or read:getWidth() ~= w or read:getHeight() ~= h then return nil end
+    local ink = { w = w, h = h, px = ffi.new("uint8_t[?]", w * h) }
+    local picture = Blitbuffer.new(w, h, Blitbuffer.TYPE_BB8, ink.px, w)
+    picture:blitFrom(read, 0, 0, 0, 0, w, h)
+    read:free()
+    return { ink = ink, picture = picture, weeks = weeks }
 end
 
 return Painter

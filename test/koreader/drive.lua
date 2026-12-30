@@ -115,7 +115,7 @@ local function menu_texts()
 end
 
 local function read_a_book(file)
-    ui():openFile(file)
+    require("apps/reader/readerui"):showReader(file) -- not every home screen leaves a file browser behind
     wait_until(function() return open_book() == file end)
     wait(0.5)
     check(open_book() == file, "the book is open")
@@ -840,6 +840,129 @@ function stories.book()
     local f = io.open(DataStorage:getSettingsDir() .. "/statistics.sqlite3", "w"); f:write("this is not a database"); f:close()
     show()
     check(top().text and top().text:find("statistics can't be read", 1, true), "a damaged database is called just that, without a crash", top().text)
+end
+
+-- The chart as a card on a home screen that somebody else has made: the real one, which run.sh has put beside Portolan.
+local PUT_ON = {
+    simpleui = function()
+        local store = require("infra/sui_store")
+        store:saveSetting("simpleui_hs_portolan_chart_enabled", true)
+        for _, other in ipairs{ "currently", "recent" } do store:saveSetting("simpleui_hs_" .. other .. "_enabled", false) end
+        require("engines/sui_screen_engine").refreshAllLiveImmediate(false)
+    end,
+    bookshelf = function() return require("lib/bookshelf_module_kit").setOnHomeShelf("portolan_chart", true) end,
+    zenos = function()
+        local store = require("config/preset_store")
+        local home = store.getSettings("home")
+        home.active_preset, home.rows.enabled = nil, { datetime = true, portolan_chart = true }
+        store.saveSettings("home", home)
+        rawget(_G, "__ZENOS_REGISTER_HOME_ITEM")("somebody.else", function() end) -- anything new makes it build its page again
+    end,
+}
+
+function stories.home()
+    local Card, Painter = require("portolan/card"), require("portolan/painter")
+    local built, painted = {}, 0
+    local new, paint = Card.new, Painter.paint
+    Card.new = function(...) local card = new(...); built[#built + 1] = card; return card end
+    Painter.paint = function(...) painted = painted + 1; return paint(...) end
+    local function newest() return built[#built] end
+    local emma = write_book("emma", "Emma", "Jane", "Austen", "love_history")
+    write_book("kim", "Kim", "Rudyard", "Kipling")
+    local name = os.getenv("DRIVE_HOME")
+    local function to_home()
+        if open_book() then ui():handleEvent(Event:new("Home")); wait_until(function() return not open_book() end) end
+        if name == "zenos" then require("dispatcher"):execute{ zen_ui_show_home = true } end
+        wait(1.5)
+    end
+    -- Looks for the card's picture on the screen, for some home screens paint a card elsewhere first and don't say where it ends up.
+    -- Returns how many points differ there, in percent, and the place.
+    local function on_screen(card)
+        if not card.picture then return 100 end
+        os.execute(("import -window root '%s/now.png'"):format(OUT))
+        local screen = load_picture(OUT .. "/now.png")
+        local function other(x, y, px, py) return math.abs(screen:getPixel(x + px, y + py):getColor8().a - card.picture.picture:getPixel(px, py):getColor8().a) > 8 end
+        for y = 0, screen:getHeight() - card.h do for x = 0, screen:getWidth() - card.w do
+            local wrong = 0
+            for k = 1, 120 do
+                if other(x, y, k * 97 % card.w, k * 57 % card.h) then wrong = wrong + 1 end
+                if wrong > 4 then break end
+            end
+            if wrong <= 4 then
+                local points = 0
+                for py = 0, card.h - 1 do for px = 0, card.w - 1 do if other(x, y, px, py) then points = points + 1 end end end
+                if points < card.w * card.h * 0.03 then return points / (card.w * card.h) * 100, x, y end
+            end
+        end end
+        return 100
+    end
+    wait(4)
+    if name ~= "bookshelf" then UIManager:close(top()); wait(0.5) end -- their welcome
+    to_home()
+
+    write("-- before anything was read")
+    local ok, err = pcall(PUT_ON[name])
+    check(ok, "the card can be put on the home screen", err and tostring(err))
+    wait_until(function() return newest() and newest().picture == false end)
+    check(newest() and newest().picture == false, "without books the card says so", #built .. " built")
+    wait(1)
+    picture("no-books")
+
+    write("-- the card")
+    read_a_book(emma)
+    fill_statistics(os.date("%Y"))
+    to_home()
+    wait_until(function() return newest() and newest().picture end, 20)
+    local card = newest()
+    check(card.picture, "after the first books it shows a chart", ("%d x %d"):format(card.w, card.h))
+    wait(1.5)
+    picture("card")
+    local off, at_x, at_y = on_screen(card)
+    check(at_x, "and that is what stands on the screen", ("%.2f %% of the points differ"):format(off))
+    local built_so_far, painted_so_far = #built, painted
+    wait(4)
+    check(#built == built_so_far and painted == painted_so_far, "then it leaves the device alone", ("%d built, %d drawn"):format(#built, painted))
+    local size = card.w .. "x" .. card.h
+    local again = Painter.load(DataStorage:getFullDataDir() .. "/portolan/card-" .. size .. ".png", card.w, card.h, {})
+    check(again and differing(again.picture, card.picture.picture) == 0, "the file for the next start holds the same picture")
+
+    write("-- a tap")
+    click((at_x or 0) + card.w / 2, (at_y or 0) + card.h / 2)
+    wait_until(function() return top().map end)
+    check(top().map and top().dimen.w == Device.screen:getWidth(), "a tap shows the whole chart")
+    picture("tapped")
+    key("Escape")
+    check(not top().map, "and the back key leads back")
+
+    write("-- a book opened from there")
+    click((at_x or 0) + card.w / 2, (at_y or 0) + card.h / 2)
+    wait_until(function() return top().map end)
+    for _, isle in ipairs(top().map.isles) do if isle.book.title == "Emma" then top():show_book(isle.book); break end end
+    wait(0.3)
+    check(press("Open book"), "the island offers its book")
+    wait_until(function() return open_book() == emma end)
+    check(open_book() == emma, "and it opens")
+    to_home()
+
+    write("-- after more reading")
+    more_books_this_year()
+    painted_so_far = painted
+    read_a_book(emma)
+    to_home()
+    wait_until(function() return painted > painted_so_far and newest().picture ~= card.picture end, 20)
+    wait(1.5)
+    check(newest().picture and newest().picture ~= card.picture and painted == painted_so_far + 1, "there is a new picture, drawn once", ("%d drawn"):format(painted - painted_so_far))
+    picture("more")
+
+    write("-- a switch")
+    card, painted_so_far = newest(), painted
+    local menu = {}
+    ui().portolan:addToMainMenu(menu) -- ZenOS has a menu of its own
+    for _, item in ipairs(menu.portolan.sub_item_table) do if item.text == GENRE then item.callback() end end
+    wait_until(function() return newest().picture ~= card.picture end, 20)
+    wait(1)
+    check(newest().picture ~= card.picture and on_screen(newest()) < 3, "it shows on the card at once", ("%d drawn"):format(painted - painted_so_far))
+    picture("genre")
 end
 
 local playing

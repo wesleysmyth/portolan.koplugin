@@ -8,6 +8,7 @@ local Chart = require("portolan/chart")
 local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
 local Dispatcher = require("dispatcher")
+local Homes = require("portolan/homes")
 local InfoMessage = require("ui/widget/infomessage")
 local Logbook = require("portolan/logbook")
 local Painter = require("portolan/painter")
@@ -34,6 +35,8 @@ local ROUTE = "portolan_route"         -- missing means no
 local KINDS = "portolan_kinds"         -- missing means no
 local FLAG_WHEN_DONE = "portolan_flag_when_done" -- missing means no
 local OFF_CHART = "portolan_off_chart" -- { [name of a book] = true }, missing means none
+
+local PAPER_DPI = 212 -- of the 6 inch screen for which the chart's letters were made
 
 local Portolan = WidgetContainer:extend{ name = "portolan", is_doc_only = false }
 
@@ -75,6 +78,7 @@ function Portolan:init()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     if not Sleep.drawn_today() then self:freshen() end
+    Homes.offer(self)
 end
 
 -- One line with a tick for each book that was taken off the chart. The lines stay until the menu is left, so a wrong tap is no harm.
@@ -301,16 +305,35 @@ function Portolan:freshen()
     end)
 end
 
-function Portolan:onCloseDocument() self:freshen() end
+function Portolan:onCloseDocument()
+    self:freshen()
+    Homes.freshen()
+end
 
 -- After a change to what the chart shows. The picture counts as old until a new one is done, for KOReader may be closed before that.
 function Portolan:changed()
     Sleep.outdate()
     self:freshen()
+    Homes.freshen()
 end
 
 Portolan.onColorRenderingUpdate = Portolan.changed -- KOReader's switch for colours. Some devices restart right after it
 
-function Portolan:onResume() if not Sleep.drawn_today() then self:freshen() end end
+-- For a home screen, see portolan/homes.lua. The names on a card are as large as those on a page, so a small one has room for a few books only: the newest.
+function Portolan:draw_card(w, h, pause)
+    local smaller = math.min(1, PAPER_DPI / Screen:getDPI())
+    local sheets = self:sheets(w * smaller, h * smaller, pause)
+    return sheets[1] and Painter.paint(sheets[Logbook.front(sheets)], w, h, pause)
+end
+
+Portolan.card_mark = mark
+
+function Portolan:onZenOSReady() Homes.offer(self) end
+Portolan.onZenUIReady = Portolan.onZenOSReady -- its former name
+
+function Portolan:onResume()
+    if not Sleep.drawn_today() then self:freshen() end
+    if not self.ui.document then Homes.freshen() end
+end
 
 return Portolan

@@ -25,7 +25,7 @@ local function letters(n, u) return max(SMALLEST_LETTERS, floor((n <= 8 and 17.5
 -- How many books one sheet of this size can hold.
 function Chart.most_books(w, h)
     local shrink = min(1, 13.4 * unit(w, h) / SMALLEST_LETTERS)
-    return floor(FULL_SHEET * shrink * shrink)
+    return max(1, floor(FULL_SHEET * shrink * shrink))
 end
 
 -- The frame's measures from the edge of the paper inwards: two lines, a and b, with black and white steps between them, and a thick line, c.
