@@ -4,6 +4,7 @@ import { pagesFor, WORTH_A_MAP, writer } from "./crosspoint.js";
 import { tidy } from "./statistics.js";
 
 const OLDEST = Date.UTC(2020, 0) / 864e5, LATELY = 90; // days. There was no such reader before, and a book that nobody has opened lately isn't being read now
+const MOST = 5000; // books. Nobody has read so many on one, but anybody can write a link
 const GAPS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"; // a dash: as long as the last letter, and nobody has read on that day
 const words = (text) => { try { return tidy(decodeURIComponent(text.replaceAll("+", " "))); } catch { return ""; } };
 const numberOf = (day) => +new Date(day * 864e5).toISOString().slice(0, 10).replaceAll("-", "");
@@ -22,11 +23,11 @@ function named(title, author) { // Licorice forgets the authors of older books. 
   return by ? { title: tidy(title.slice(0, at).replaceAll("_", " ")), author: by } : { title, author };
 }
 
-// Returns { years: Map(year -> books in the order of reading), undated: books without a day that can be } like booksFrom in lists.js, or null if the text holds no such link. now: in seconds
+// Returns { years: Map(year -> books in the order of reading), undated: books without a day that can be } like booksFrom in lists.js, or null if the text is neither such a link nor the page that the app writes. now: in seconds
 export function booksFromLicorice(text, now) {
-  const [, link] = /#licorice=([^"\s]*)/.exec(text) || [], years = new Map(), found = [], undated = [];
+  const [, link] = /^(?:\S*|\s*<[^]*?)#licorice=([^"\s]*)/.exec(text) || [], years = new Map(), found = [], undated = [];
   if (link == null) return null;
-  for (const [title, author, far, minutes, spent] of link.split("/").map((b) => b.split("~"))) {
+  for (const [title, author, far, minutes, spent] of link.split("/", MOST + 1).map((b) => b.split("~"))) {
     const days = daysIn(spent || "").filter((day) => day >= OLDEST && day < now / 86400 + 1), done = far === "f", read = done ? 1 : far === "" ? 0.5 : Math.min(1, far / 100 || 0); // a clock can be wrong for a day
     if (!words(title) || !(minutes * 60 >= WORTH_A_MAP)) continue;
     const book = { ...named(words(title), words(author)), pages: pagesFor(minutes * 60, read), status: done ? "complete" : "paused", read };

@@ -137,7 +137,8 @@ export function clean(year, books, most = 400) { // lists from links and from an
 const inside = (books) => clean("", books || [], 5000).books.map((b) => JSON.stringify(b)).sort().join("\n");
 export const same = (some, others) => inside(some) === inside(others);
 export function join(mine, found, sent = new Map()) {
-  const older = (old, now) => { const titles = new Set(now.map((b) => b.title)); return old.every((b) => titles.has(b.title)); }; // a reader forgets no book, so one that is missing means another reader
+  const cut = (a, b) => a.title.startsWith(b.title) || b.title.startsWith(a.title); // the app does that when a year gets too long for its code
+  const older = (old, now) => old.every((b) => now.some((n) => n.on?.[0] === b.on?.[0] && cut(n, b))); // a reader forgets no book and no first day, so one that is missing means another reader
   const clash = [...found.years].filter(([year, now]) => { const old = mine.years.get(year); return !same(old, []) && !same(old, now) && !(same(old, sent.get(year)) && older(old, now)); }).map(([year]) => year);
   const known = new Set(found.undated.map((b) => b.title + "\n" + b.author));
   return { clash, years: new Map([...mine.years, ...found.years]), undated: [...mine.undated.filter((b) => !known.has(b.title + "\n" + b.author)), ...found.undated] };

@@ -234,6 +234,15 @@ test("a reader's year replaces only that year, and only what was made by hand is
   }
 });
 
+test("the app cuts titles when a year gets too long for its code, and that alone is not worth a question", () => {
+  const book = (title, ...on) => ({ title, author: "Frank Herbert", pages: 400, status: "complete", read: 1, on }), next = book("Emma", 20261224);
+  const ask = (old, now) => join({ years: new Map([["2026", old]]), undated: [] }, { years: new Map([["2026", now]]), undated: [] }, new Map([["2026", old]])).clash.length > 0;
+  assert.ok(!ask([book("Dune: The Graphic Novel", 20261216)], [book("Dune", 20261216, 20261217), next]), "the code of a year that has grown");
+  assert.ok(!ask([book("Dune", 20261216)], [book("Dune: The Graphic Novel", 20261216), next]), "the file has the whole titles again");
+  assert.ok(ask([book("Dune", 20261216)], [book("Dune Messiah", 20261218), next]), "somebody else who reads the next one");
+  assert.ok(ask([book("Dune", 20261225)], [book("Emma", 20261225)]), "two readers that were given on the same day");
+});
+
 test("books that wait for a year go on waiting, and none is there twice", () => {
   const book = (title, pages) => ({ title, author: "", pages, status: "complete" });
   assert.deepEqual(join({ years: new Map(), undated: [book("Emma", 100), book("Kim", 100)] }, { years: new Map(), undated: [book("Kim", 200)] }).undated, [book("Emma", 100), book("Kim", 200)]);

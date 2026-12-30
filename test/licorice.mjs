@@ -55,6 +55,17 @@ test("another file or link is not taken for one", () => {
   for (const text of ["", "Title,Author\nEmma,Jane Austen", "https://example.org/#c=abc", "licorice"]) assert.equal(booksFromLicorice(text, NOW), null);
 });
 
+test("a list of books in which somebody mentions such a link is still a list of books", () => {
+  const link = "https://wesleysmyth.github.io/portolan.koplugin/#licorice=/Emma~~f~480~261216";
+  for (const text of [`Title,Author,My Review\nEmma,Jane Austen,"on my chart: ${link}"\n`, `Title,Author\n"<i>Emma</i>",${link}\n`, `My chart is at ${link}`]) assert.equal(booksFromLicorice(text, NOW), null, text);
+  for (const text of [link, link.slice(link.indexOf("#")), `\n<!DOCTYPE html>\n<a href="${link}">Draw</a>`]) assert.equal([...booksFromLicorice(text, NOW).years.values()][0].length, 1, text);
+});
+
+test("a link made to choke the browser is cut short", () => {
+  const got = read(...Array.from({ length: 12000 }, (_, i) => `B${i}~~f~60~${i % 2 ? "261201" : ""}`));
+  assert.equal(got.years.get("2026").length + got.undated.length, 5000, "as many as the page remembers for a year");
+});
+
 test("what is damaged is left out, and what is left still counts", () => {
   const got = read("Emma~~f~480~261216", "%E9~~f~480~261216", "~~f~480~261216", "Dune~~f~x~261216", "Solaris~~f~9~261216", "cut off~");
   assert.deepEqual([...got.years.values(), got.undated].flat().map((b) => b.title), ["Emma"]);

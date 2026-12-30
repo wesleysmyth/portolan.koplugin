@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { booksFromLicorice } from "../licorice.js";
+import { join } from "../lists.js";
 
 const LUA = process.env.LUA || "lua", at = (path) => fileURLToPath(new URL(path, import.meta.url)), NOW = Date.UTC(2027, 0, 20) / 1000;
 const skip = spawnSync(LUA, ["-v"]).error ? "there is no Lua here" : false;
@@ -111,6 +112,13 @@ test("a book whose days nobody knows is in the file, and the page asks for its y
     assert.equal(last.code, null); assert.doesNotMatch(last.text, /No book/, "there is one"); assert.match(last.text, /which days.*Portolan\.html/);
     assert.match(run({ ...scene, broken: { write: true } }).last.text, /couldn.t save/, "and no promise without a file");
   }
+});
+
+test("a year that has outgrown the whole titles still comes from the same reader, so the page has nothing to ask", { skip }, () => {
+  const year = (n) => { const { last, files } = run(many(n, (i) => `Number ${i}: A Novel About the Sea`)); return [last.code, files[FILE]].map((text) => booksFromLicorice(text, NOW)); };
+  const [few] = year(5), [grown, whole] = year(16), titles = (found) => found.years.get("2026").map((b) => b.title);
+  assert.ok(titles(few).every((t) => t.endsWith("Sea")) && titles(grown).every((t) => /^Number \d+$/.test(t)) && titles(whole).every((t) => t.endsWith("Sea")), "the code of sixteen has short titles");
+  for (const [old, now] of [[few, grown], [few, whole], [grown, whole], [whole, grown]]) assert.deepEqual(join(old, now, old.years).clash, []);
 });
 
 test("one odd entry in the statistics doesn't take the others with it", { skip }, () => {
