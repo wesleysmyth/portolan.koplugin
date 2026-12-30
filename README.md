@@ -21,6 +21,7 @@ Plain files, no build step and no packages:
 - `bmp.js`: writes the sleep picture for CrossPoint, in the four greys of the panel. Checked with CrossPoint’s own code for opening pictures, and point for point on the screens of an emulated X3 and X4. Xteink’s own system Licorice shows it as well, on an emulated X4 Classic. Not yet seen on a real reader
 - `goodreads/`, `kindle/`, `kobo/`, `libby/`, `storygraph/`: guides for people who look for their year in review. No scripts in them. Their titles name the year, so they need a new one each December
 - `xteink/`: a guide to the sleep picture
+- `public-domain-2027/`: 17 books of 1931 as a chart, with links over the islands. Drawn with the same engine, no scripts in it
 - `picture.js`: puts drawing and letters together
 - `page.js`: everything you can press
 - the `.txt` file with the long name: tells search engines that announcements of this page come from its owner ([IndexNow](https://www.indexnow.org/documentation)). It is no secret
