@@ -4,8 +4,8 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "17 5 * * 1" # does it still work in the newest KOReader?
-  workflow_dispatch:
+    - cron: "17 5 * * 1" # does it still work in the newest KOReader, and will it in the next one?
+  workflow_dispatch: # does the same as the weekly run
 permissions:
   contents: read
 jobs:
@@ -39,11 +39,12 @@ jobs:
       fail-fast: false
       matrix:
         story: [chart, sleep, signs, book]
-        koreader: [v2026.07.1, latest]
+        # with every change the oldest and the newest version that the README promises, once a week those that came out since
+        koreader: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["latest", "nightly"]' || '["v2024.11", "v2026.07.1"]') }}
         inch: [6, 7]
         exclude:
           - { koreader: latest, inch: 7 }
-          - koreader: ${{ github.event_name == 'schedule' && 'v2026.07.1' || 'latest' }}
+          - { koreader: nightly, inch: 7 }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,11 +53,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WANT: ${{ matrix.koreader }}
         run: |
-          if [ "$WANT" = latest ]; then WANT=$(gh release view --repo koreader/koreader --json tagName --jq .tagName); fi
-          gh release download "$WANT" --repo koreader/koreader --pattern 'koreader-linux-x86_64-*.tar.xz' --output ko.tar.xz
-          if [ "$WANT" = v2026.07.1 ]; then echo "299aadb28147a25e9432ced1214ea444a4184393b5ae97cf42402c8a61b1a1b0  ko.tar.xz" | sha256sum --check; fi
+          FILE='koreader-linux-x86_64-*.tar.xz'
+          case "$WANT" in
+            latest) WANT=$(gh release view --repo koreader/koreader --json tagName --jq .tagName) ;;
+            nightly) WANT=ota; FILE=$(gh release download ota --repo koreader/koreader --pattern koreader-linux-x86_64-latest-nightly --output -) ;; # the last few nights are there, this names the newest
+          esac
+          gh release download "$WANT" --repo koreader/koreader --pattern "$FILE" --output ko.tar.xz
+          case "$WANT" in
+            v2024.11) echo "a6f6ccb07e30f701a5e2d27bdb7f4d064b55c7169bee556dbd4da0090b8056e8  ko.tar.xz" | sha256sum --check ;;
+            v2026.07.1) echo "299aadb28147a25e9432ced1214ea444a4184393b5ae97cf42402c8a61b1a1b0  ko.tar.xz" | sha256sum --check ;;
+          esac
           mkdir "$RUNNER_TEMP/ko" && tar -xf ko.tar.xz -C "$RUNNER_TEMP/ko"
-      - run: sudo apt-get update -qq && sudo apt-get install -qq -y xvfb xdotool imagemagick > /dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -qq -y xvfb xdotool imagemagick libsdl2-2.0-0 > /dev/null # SDL2: KOReader before 2026 has none of its own
       - name: Play the ${{ matrix.story }} story in it, on ${{ matrix.inch }} inches
         run: |
           mkdir "$RUNNER_TEMP/zip" "$RUNNER_TEMP/out"
