@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tries the plugin in a real KOReader on a virtual screen: installs the release zip like a user would, then plays test/koreader/drive.lua.
 # usage: run.sh STORY KOREADER_FOLDER RELEASE_ZIP_FOLDER OUT_FOLDER [WIDTH HEIGHT]
-#   STORY               chart, sleep or book, see drive.lua; they can run at the same time, each with an OUT_FOLDER of its own
+#   STORY               chart, sleep, signs or book, see drive.lua; they can run at the same time, each with an OUT_FOLDER of its own
 #   KOREADER_FOLDER     unpacked koreader-linux-*.tar.xz (not changed)
 #   RELEASE_ZIP_FOLDER  folder that holds portolan.koplugin, as unpacked from the release
 #   OUT_FOLDER          empty folder: gets the settings, the pictures and result.txt
@@ -9,7 +9,7 @@
 set -eu
 [ -r /proc/net/dev ] && [ "$(tail -n +3 /proc/net/dev | grep -cv '^ *lo:')" -eq 0 ] || { echo "there is a network here, see the top of this file" >&2; exit 2; }
 STORY=$1; KO=$(realpath "$2"); PLUGIN=$(realpath "$3"); OUT=$(realpath "$4"); W=${5:-758}; H=${6:-1024}
-case $STORY in chart|sleep|book) ;; *) echo "no story $STORY" >&2; exit 2 ;; esac
+case $STORY in chart|sleep|signs|book) ;; *) echo "no story $STORY" >&2; exit 2 ;; esac
 HERE=$(dirname "$(realpath "$0")")
 [ -x "$KO/bin/koreader" ] || { echo "no KOReader in $KO" >&2; exit 2; }
 [ -f "$PLUGIN/portolan.koplugin/main.lua" ] || { echo "no portolan.koplugin in $PLUGIN" >&2; exit 2; }
@@ -31,7 +31,7 @@ EOF
 
 export XDG_CONFIG_HOME="$OUT/home" DRIVE_OUT="$OUT" DRIVE_STORY="$STORY" SDL_VIDEODRIVER=x11
 export EMULATE_READER_W="$W" EMULATE_READER_H="$H" EMULATE_READER_DPI="${DPI:-212}"
-case $STORY in chart) DISPLAY=:97 ;; sleep) DISPLAY=:98 ;; book) DISPLAY=:99 ;; esac
+case $STORY in signs) DISPLAY=:96 ;; chart) DISPLAY=:97 ;; sleep) DISPLAY=:98 ;; book) DISPLAY=:99 ;; esac
 export DISPLAY
 Xvfb "$DISPLAY" -screen 0 "${W}x${H}x24" >/dev/null 2>&1 &
 SCREEN=$!

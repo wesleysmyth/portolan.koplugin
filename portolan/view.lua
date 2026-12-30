@@ -16,7 +16,7 @@ local View = InputContainer:extend{
     sheets = nil,
     at = 1,            -- the sheet on the screen
     covers_fullscreen = true,
-    on_save = nil,     -- function(picture, sheet)
+    on_save = nil,     -- function(map, sheet)
     on_open = nil,     -- function(file)
     sleep = nil,       -- the sleep screen's switch: { is_on = function(), set = function(on) }, or nothing for a sample
 }
@@ -36,6 +36,7 @@ function View:init()
             Earlier = { { Device.input.group.PgBack } },
         }
     end
+    self.dithered = Screen:isColorEnabled() -- KOReader's word for "a picture": without it, an e-ink screen with colours refreshes in grey
     self.map = Painter.paint(self.sheets[self.at], self.dimen.w, self.dimen.h)
 end
 
@@ -44,7 +45,7 @@ function View:onShow()
     return true
 end
 
-function View:paintTo(bb, x, y) bb:blitFrom(self.map.picture, x, y, 0, 0, self.dimen.w, self.dimen.h) end
+function View:paintTo(bb, x, y) Painter.show(self.map, bb, x, y) end
 
 function View:turn(step)
     if not self.sheets[self.at + step] then return end
@@ -110,7 +111,7 @@ function View:show_choices()
     if before then turns[#turns + 1] = choice("◂ " .. name(before), function() self:turn(-1) end) end
     if after then turns[#turns + 1] = choice(name(after) .. " ▸", function() self:turn(1) end) end
     if #turns > 0 then rows[1] = turns end
-    rows[#rows + 1] = { choice(_("Save picture"), function() self.on_save(self.map.picture, self.sheets[self.at]) end) }
+    rows[#rows + 1] = { choice(_("Save picture"), function() self.on_save(self.map, self.sheets[self.at]) end) }
     if self.sleep then
         local on = self.sleep.is_on()
         rows[#rows + 1] = { choice(on and _("Stop using it as sleep screen") or _("Use as sleep screen"), function() self.sleep.set(not on) end) }

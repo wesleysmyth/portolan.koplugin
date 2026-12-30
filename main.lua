@@ -32,6 +32,7 @@ local ADDRESSED = "portolan_address"    -- in KOReader's settings; missing means
 local BY_AUTHOR = "portolan_by_author" -- missing means no
 local ROUTE = "portolan_route"         -- missing means no
 local KINDS = "portolan_kinds"         -- missing means no
+local FLAG_WHEN_DONE = "portolan_flag_when_done" -- missing means no
 
 local Portolan = WidgetContainer:extend{ name = "portolan", is_doc_only = false }
 
@@ -40,9 +41,13 @@ local function no_pause() end
 local function by_author() return G_reader_settings:isTrue(BY_AUTHOR) end
 local function with_route() return G_reader_settings:isTrue(ROUTE) end
 local function with_kinds() return G_reader_settings:isTrue(KINDS) end
+local function flag_when_done() return G_reader_settings:isTrue(FLAG_WHEN_DONE) end
 
 -- Changes with every switch and whenever something new was read. Whoever only changes a book's keywords sees that on the sleep screen after the next reading.
-local function mark() return Source.mark() .. (by_author() and " by author" or "") .. (with_route() and " with route" or "") .. (with_kinds() and " with kinds" or "") end
+local function mark()
+    return Source.mark() .. (by_author() and " by author" or "") .. (with_route() and " with route" or "") .. (with_kinds() and " with kinds" or "")
+        .. (flag_when_done() and " with flags when done" or "") .. (Screen:isColorEnabled() and " in colour" or "")
+end
 
 function Portolan:onDispatcherRegisterActions()
     Dispatcher:registerAction("portolan_show", { category = "none", event = "ShowPortolan", title = _("Portolan: chart of the books read"), general = true })
@@ -76,6 +81,8 @@ function Portolan:addToMainMenu(menu_items)
             _("A dotted line leads over the sea from island to island, in the order in which you read the books. It keeps that order when an author's books lie together, but then it has to cross the sea more often.")),
         self:switch(KINDS, _("Draw a symbol for each book's genre"),
             _("It stands beside or below the name: a heart for romance, a stiletto for crime, an anchor for adventure and seventeen more. Tap an island to read what its symbol means.\n\nThe genre comes from the book's keywords. There is no symbol if none of them fits, if the book is no longer on the device or in KOReader's history, or if there is no room near its name. You can change the keywords in KOReader, in the information about the book.")),
+        self:switch(FLAG_WHEN_DONE, _("Put the flag on finished books"),
+            _("Normally a cross marks the books you have finished, and in the others a flag shows how far you got. With this switched on it is the other way round: a flag for every land you have conquered, and the cross marks the spot you have reached.")),
         {
             text = _("Web address on saved pictures"),
             help_text = _("One small line in the lower frame tells whoever sees the picture where it comes from. It is only on pictures you save, never on the chart in KOReader or on the sleep screen."),
@@ -97,8 +104,8 @@ function Portolan:addToMainMenu(menu_items)
 end
 
 function Portolan:sheets(w, h, pause)
-    local together, route, kinds = by_author(), with_route(), with_kinds() -- before the first pause, or the sleep screen's mark would name something else than its picture shows
-    return Logbook.sheets(Logbook.books(Source.read(self.ui, pause, kinds)), Chart.most_books(w, h), together, route)
+    local together, route, kinds, flag = by_author(), with_route(), with_kinds(), flag_when_done() -- before the first pause, or the sleep screen's mark would name something else than its picture shows
+    return Logbook.sheets(Logbook.books(Source.read(self.ui, pause, kinds)), Chart.most_books(w, h), together, route, flag)
 end
 
 -- Shows a message while something is being worked out.
@@ -129,7 +136,7 @@ end
 function Portolan:viewer(sheets, at, is_sample)
     return View:new{
         sheets = sheets, at = at,
-        on_save = function(picture, sheet) self:save_picture(picture, sheet) end,
+        on_save = function(map, sheet) self:save_picture(map, sheet) end,
         on_open = function(file) if self.ui.document then self.ui:switchDocument(file) else self.ui:openFile(file) end end,
         sleep = not is_sample and Device:supportsScreensaver() and { is_on = Sleep.is_on, set = function(on) self:set_sleep_screen(on) end } or nil,
     }
@@ -145,21 +152,22 @@ end
 
 function Portolan:show_sample()
     local view = meanwhile(_("Drawing the chart…"), function()
-        local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")), with_kinds())), Chart.most_books(Screen:getWidth(), Screen:getHeight()), by_author(), with_route())
+        local sheets = Logbook.sheets(Logbook.books(Sample.tables(tonumber(os.date("%Y")), with_kinds())), Chart.most_books(Screen:getWidth(), Screen:getHeight()), by_author(), with_route(), flag_when_done())
         return self:viewer(sheets, 1, true)
     end)
     if view then UIManager:show(view) end
 end
 
 function Portolan:explain()
+    local tents = Screen:isColorEnabled() and _("Small empty tent: a day, large red tent: a week") or _("Small empty tent: a day, large filled tent: a week")
+    local signs = flag_when_done() and _("Flag: finished\nCross: this is how far you got") or _("Cross: finished\nFlag: this is how far you got")
     UIManager:show(InfoMessage:new{
         show_icon = false,
-        text = _([[Each island is a book. More pages make a larger island. Its shape belongs to that title and author and never changes.
+        text = T(_([[Each island is a book. More pages make a larger island. Its shape belongs to that title and author and never changes.
 
 Dotted line: your way through the book, and at sea the route to the next one
-Small tent: a day, large tent: a week
-Cross: finished
-Flag: this is how far you got
+%1
+%2
 Dashed coast: not read yet
 Ship: the book you are reading now
 Wreck: a book you put on hold
@@ -167,7 +175,7 @@ Symbol near a name: the genre
 
 Books by the same author share a landscape.
 
-Tap an island for its book. Tap the sea to save the picture and for everything else. Swipe for other years.]]),
+Tap an island for its book. Tap the sea to save the picture and for everything else. Swipe for other years.]]), tents, signs),
     })
 end
 
@@ -183,11 +191,11 @@ function Portolan:about()
     })
 end
 
-function Portolan:save_picture(picture, sheet)
+function Portolan:save_picture(map, sheet)
     local folder = G_reader_settings:readSetting("screenshot_dir") or DataStorage:getFullDataDir() .. "/screenshots"
     util.makePath(folder)
     local file = ("%s/Portolan_%s_%s.png"):format(folder:gsub("/$", ""), sheet.year, os.date("%Y-%m-%d_%H%M%S"))
-    local saved = Painter.save(G_reader_settings:nilOrTrue(ADDRESSED) and Painter.addressed(picture) or picture, file)
+    local saved = Painter.save(map, file, nil, G_reader_settings:nilOrTrue(ADDRESSED))
     UIManager:show(InfoMessage:new{ text = T(saved and _("Saved as\n%1") or _("Could not save\n%1"), file) })
 end
 
@@ -200,7 +208,7 @@ function Portolan:draw_sleep_screen(pause)
     local sheets = self:sheets(w, h, pause)
     if #sheets == 0 then return false end
     local map = Painter.paint(sheets[Logbook.front(sheets)], w, h, pause)
-    if not Sleep.save(map.picture, drawn, pause) then error(_("The picture could not be saved. Is there room on the device?"), 0) end
+    if not Sleep.save(map, drawn, pause) then error(_("The picture could not be saved. Is there room on the device?"), 0) end
     return true
 end
 
@@ -224,6 +232,12 @@ function Portolan:freshen()
 end
 
 function Portolan:onCloseDocument() self:freshen() end
+
+-- KOReader's switch for colours. Some devices restart right after it, so the picture has to count as old until a new one is done.
+function Portolan:onColorRenderingUpdate()
+    Sleep.outdate()
+    self:freshen()
+end
 
 function Portolan:onResume() if not Sleep.drawn_today() then self:freshen() end end
 

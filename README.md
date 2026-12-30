@@ -18,7 +18,7 @@ A portolan is a sea chart of the Middle Ages, drawn by hand from what sailors ha
 |---|---|
 | Island | A book. Its shape comes from title and author and never changes, so you will know it again next year |
 | Dotted line | Your way through the book |
-| Small tent, large tent | A day of reading, a week of reading, as many as fit on the line |
+| Small empty tent, large filled tent | A day of reading, a week of reading, as many as fit on the line. On a colour screen the large ones are red |
 | Cross | Finished |
 | Flag | This is how far you got |
 | Dashed coast | Not read yet |
@@ -32,6 +32,10 @@ There is one chart for each year, and a second sheet when a year has many books.
 The islands lie in the order in which you read the books. If you'd rather see them by author, switch on **Keep an author's books together** in the menu: then books by the same author are neighbours, and among them the books of a series. The book you read last still comes last.
 
 **Draw the route from book to book** adds a dotted line over the sea from each book to the next, in the order of reading. Such a chart takes longer to draw.
+
+**Put the flag on finished books** swaps two signs: a flag for every land you have conquered, and the cross marks the spot you have reached in the others.
+
+![Two islands of the sample chart, twice. Left, on a colour screen: the tents of the weeks are red, a flag marks how far Moby-Dick has been read, and a cross that Kidnapped is finished. Right, in grey and with the switch on: the same tents are dark, Moby-Dick has the cross and Kidnapped the flag](docs/signs.png)
 
 **Draw a symbol for each book's genre** puts one of these beside or below the name. Tap an island to read what its symbol means.
 

@@ -61,9 +61,10 @@ local function distance(d)
     return bor(turned(2 * extra + 2 + half, 5), lshift(d - 1 - lshift(2 + half, extra), 5)), 5 + extra
 end
 
--- px holds h rows of w bytes, from 0 (black) to 255 (white), each row stride bytes after the one before. Returns the file as a string.
-function Png.encode(px, w, h, stride, pause)
-    local file = { "\137PNG\r\n\26\n", chunk("IHDR", big_endian(w) .. big_endian(h) .. "\8\0\0\0\0") }
+-- px holds h rows of w bytes, from 0 (black) to 255 (white), each row stride bytes after the one before. With a palette the bytes are numbers of colours in it instead,
+-- 256 times red, green and blue. Returns the file as a string.
+function Png.encode(px, w, h, stride, pause, palette)
+    local file = { "\137PNG\r\n\26\n", chunk("IHDR", big_endian(w) .. big_endian(h) .. (palette and "\8\3\0\0\0" or "\8\0\0\0\0")), palette and chunk("PLTE", palette) }
     local size = w + 1 -- a row starts with the number of its filter: 0, none
     local row, above = ffi.new("uint8_t[?]", size), ffi.new("uint8_t[?]", size)
     local out, n, hold, held = ffi.new("uint8_t[?]", size * ROWS * 9 / 8 + 16), 0, 0, 0

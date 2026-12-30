@@ -22,10 +22,10 @@ function Sleep.is_on()
 end
 
 -- Replaces the picture in one step, so the device never falls asleep with half a file.
-function Sleep.save(picture, mark, pause)
+function Sleep.save(map, mark, pause)
     lfs.mkdir(folder)
     local fresh = folder .. "/new.png"
-    if not Painter.save(picture, fresh, pause) or not os.rename(fresh, Sleep.file) then return false end
+    if not Painter.save(map, fresh, pause) or not os.rename(fresh, Sleep.file) then return false end
     notes():saveSetting("mark", mark):saveSetting("day", os.date("%Y-%m-%d")):flush()
     return true
 end
@@ -54,6 +54,9 @@ end
 
 -- Whether the picture shows less than what has been read by now.
 function Sleep.is_old(mark) return notes():readSetting("mark") ~= mark or lfs.attributes(Sleep.file, "mode") ~= "file" end
+
+-- From now on the picture has to be drawn again, even if KOReader is closed before that has happened.
+function Sleep.outdate() notes():delSetting("day"):flush() end
 
 function Sleep.drawn_today() return notes():readSetting("day") == os.date("%Y-%m-%d") end
 

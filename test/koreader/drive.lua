@@ -82,7 +82,7 @@ local function add_reading(id, page, when, seconds)
     database(function(conn) conn:exec(("INSERT INTO page_stat_data (id_book, page, start_time, duration, total_pages) VALUES (%d, %d, %d, %d, 500)"):format(id, page, when, seconds)) end)
 end
 
--- Three stories that don't need each other, so run.sh can play them at the same time.
+-- Stories that don't need each other, so run.sh can play them at the same time.
 local stories = {}
 
 local function menu_items()
@@ -99,6 +99,7 @@ end
 local TOGETHER = "Keep an author's books together"
 local ROUTE = "Draw the route from book to book"
 local GENRE = "Draw a symbol for each book's genre"
+local FLAG = "Put the flag on finished books"
 
 local function menu_texts()
     local menu = ui().menu
@@ -140,7 +141,7 @@ function stories.chart()
     write("-- nothing read yet")
     check(ui().portolan ~= nil, "the plugin is loaded")
     local texts = menu_texts()
-    check(texts == "Show the chart, Show a sample chart, Keep an author's books together, Draw the route from book to book, Draw a symbol for each book's genre, Web address on saved pictures, How to read the chart, About Portolan", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
+    check(texts == "Show the chart, Show a sample chart, Keep an author's books together, Draw the route from book to book, Draw a symbol for each book's genre, Put the flag on finished books, Web address on saved pictures, How to read the chart, About Portolan", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
     show()
     local box = top()
     check(box.text and box.text:find("no book to draw yet"), "without books it explains itself")
@@ -381,10 +382,10 @@ function stories.sleep()
         local f = open(name, "wb"); f:write(first:sub(1, math.floor(#first / 2))); f:close()
         return open("/dev/full", "wb")
     end
-    check(not Sleep.save(plain.picture, "half") and read(Sleep.file) == first and Sleep.is_old("half"), "half a picture never replaces a good one")
-    ui().portolan:save_picture(plain.picture, { year = "1999" })
+    check(not Sleep.save(plain, "half") and read(Sleep.file) == first and Sleep.is_old("half"), "half a picture never replaces a good one")
+    ui().portolan:save_picture(plain, { year = "1999" })
     local small = require("ffi/blitbuffer").new(8, 8)
-    check(not require("portolan/painter").save(small, OUT .. "/small.png") and not read(OUT .. "/small.png"), "nor a picture so small that the device only complains when the file is closed")
+    check(not require("portolan/painter").save({ picture = small, weeks = {} }, OUT .. "/small.png") and not read(OUT .. "/small.png"), "nor a picture so small that the device only complains when the file is closed")
     io.open = open
     wait(0.3)
     check(top().text and top().text:find("Could not save", 1, true), "saving half a picture is reported", top().text)
@@ -447,6 +448,32 @@ function stories.sleep()
     if genre then genre.callback() end
     wait_until(function() return not Sleep.is_old(require("portolan/source").mark()) end, 15)
     check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "and back again")
+    local flag = menu_item(FLAG)
+    if flag then flag.callback() end
+    wait_until(function() return read(Sleep.file) ~= by_time end, 15)
+    check(read(Sleep.file) ~= by_time, "it follows the switch for the flag, too")
+    if flag then flag.callback() end
+    wait_until(function() return read(Sleep.file) == by_time end, 15)
+    check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "and back")
+    local function colours(on) -- as KOReader's own menu does it
+        G_reader_settings:saveSetting("color_rendering", on)
+        UIManager:broadcastEvent(Event:new("ColorRenderingUpdate"))
+    end
+    for day = 1, 9 do add_reading(202, 10 + day, os.time() - day * 86400, 700) end -- long enough for the tent of a week
+    ui().portolan:freshen()
+    wait_until(function() return not Sleep.is_old(require("portolan/source").mark()) end, 15)
+    local grey = read(Sleep.file)
+    colours(true)
+    check(not Sleep.drawn_today(), "after KOReader's switch for colours the picture counts as old at once: a Kobo restarts then, and nothing may get lost")
+    wait_until(Sleep.drawn_today, 15)
+    local coloured, red = load_picture(Sleep.file), 0
+    for y = 0, coloured:getHeight() - 1 do for x = 0, coloured:getWidth() - 1 do local c = coloured:getPixel(x, y):getColorRGB24(); if c.r ~= c.g then red = red + 1 end end end
+    check(red > 20, "it is drawn again, with red tents", red .. " red points")
+    check(drawn_as():find("in colour", 1, true), "and is known as one in colour, or a change of mind while it is being drawn would go unnoticed", drawn_as())
+    colours(false)
+    wait_until(Sleep.drawn_today, 15)
+    check(grey ~= by_time and read(Sleep.file) == grey, "and back in grey")
+    by_time = grey
     local portolan, draw, pictures = ui().portolan, ui().portolan.draw_sleep_screen, 0
     portolan.draw_sleep_screen = function(self, pause)
         pictures = pictures + 1
@@ -491,6 +518,131 @@ function stories.sleep()
     Sleep.notes:delSetting("before")
     ui().portolan:set_sleep_screen(false)
     check(not Sleep.is_on() and G_reader_settings:isTrue("screensaver_show_message"), "with its notes lost, it can still be switched off, and the message is there")
+end
+
+function stories.signs()
+    local Stamps, Red, Screen = require("portolan/stamps"), require("portolan/red"), Device.screen
+    wait_until(function() return not no_message() end, 3); wait_until(no_message) -- KOReader says something about its database when it starts for the first time
+    fill_statistics(tonumber(os.date("%Y")) - 1)
+    local function guide()
+        local item = menu_item("How to read the chart")
+        if item then item.callback() end
+        wait(0.4)
+        local text = top().text or ""
+        UIManager:close(top())
+        return text
+    end
+
+    write("-- the flag for finished books")
+    local function signs() -- in the order of the islands
+        local names, stamps = {}, { flag = Stamps.flag, cross = Stamps.cross }
+        for name, stamp in pairs(stamps) do Stamps[name] = function(...) names[#names + 1] = name; stamp(...) end end
+        show()
+        Stamps.flag, Stamps.cross = stamps.flag, stamps.cross
+        local open = top()
+        if not open.map then return "no chart" end
+        for i, isle in ipairs(open.map.isles) do if not isle.shape then table.insert(names, i, "wreck") end end
+        local copy = open.map.picture:copy()
+        picture(G_reader_settings:isTrue("portolan_flag_when_done") and "flags" or "crosses")
+        UIManager:close(open)
+        return table.concat(names, " "), copy
+    end
+    local flag = menu_item(FLAG)
+    check(flag and not flag.checked_func(), "that is off at first")
+    local usual, before = signs()
+    check(usual:find("cross", 1, true) and select(2, usual:gsub("flag", "")) == 2, "the finished books have a cross, the two others have a flag", usual)
+    check(guide():find("\nCross: finished\nFlag: this is how far you got\n", 1, true), "and the guide says so")
+    if flag then flag.callback() end
+    check(flag and flag.checked_func(), "it can be switched on")
+    local swapped = signs()
+    check(swapped == usual:gsub("cross", "CROSS"):gsub("flag", "cross"):gsub("CROSS", "flag"), "then the signs have changed places", swapped)
+    check(guide():find("\nFlag: finished\nCross: this is how far you got\n", 1, true), "and the guide says that as well")
+    if flag then flag.callback() end
+    local again, after = signs()
+    check(again == usual and differing(after, before) == 0, "switched off again, the chart is as before, point for point")
+
+    write("-- a screen with colours")
+    local w, h, hints, refresh = Screen:getWidth(), Screen:getHeight(), {}, Screen.refreshFullImp
+    function Screen.refreshFullImp(self, x, y, wide, high, hint) hints[#hints + 1] = tostring(hint); return refresh(self, x, y, wide, high, hint) end
+    local function look(bb, map, night) -- how many points are red, how many blue, how many of either lie outside the tents of the weeks, and how many are lighter or darker than the chart is
+        local inside, red, blue, outside, wrong = {}, 0, 0, 0, 0
+        Red.each(map.weeks, w, h, function(x, y) inside[y * w + x] = true end)
+        for y = 0, h - 1 do for x = 0, w - 1 do
+            local c = bb:getPixel(x, y):getColorRGB24()
+            local r, g, b = tonumber(c.r), tonumber(c.g), tonumber(c.b)
+            if r ~= g or g ~= b then
+                if r > b then red = red + 1 else blue = blue + 1 end
+                if not inside[y * w + x] then outside = outside + 1 end
+                local tone = map.ink.px[y * w + x]
+                if math.abs(0.299 * math.max(r, b) + 0.587 * g + 0.114 * math.min(r, b) - (night and 255 - tone or tone)) > 3 then wrong = wrong + 1 end
+            end
+        end end
+        return red, blue, outside, wrong
+    end
+    Screen.hw_dithering = true -- as on those e-readers. Elsewhere KOReader keeps the hint to itself
+    show()
+    local grey = top()
+    check(#grey.map.weeks > 5 and look(Screen.bb, grey.map) == 0, "without colours the chart is grey", #grey.map.weeks .. " tents for weeks")
+    check(#hints > 0 and hints[#hints] ~= "true", "and refreshes as it always did", hints[#hints])
+    UIManager:close(grey)
+    check(guide():find("large filled tent: a week", 1, true), "the guide calls the large tents filled")
+
+    G_reader_settings:makeTrue("color_rendering") -- KOReader's own switch
+    show()
+    local view = top()
+    local red, blue, outside, wrong = look(Screen.bb, view.map)
+    check(red > 20 * #view.map.weeks and blue == 0, "with colours the tents of the weeks are red", red .. " red points")
+    check(outside == 0, "and nothing else is", outside .. " outside")
+    check(wrong == 0, "the red is as bright as the grey was", wrong .. " points are not")
+    check(hints[#hints] == "true", "the refresh says that this is a picture, or an e-ink screen with colours would show it in grey", hints[#hints])
+    picture("colours")
+
+    click(view.map.margin + 8, view.map.margin + 8)
+    local button, saved = find_button(top(), "Save picture"), nil
+    if button then button.callback() end
+    wait(0.6)
+    local file = top().text and top().text:match("/%S+%.png")
+    UIManager:close(top()); wait(0.5)
+    saved = file and load_picture(file)
+    local others = 0
+    for y = 0, saved and h - 1 - math.ceil(view.map.margin) or -1 do for x = 0, w - 1 do -- the address stands below
+        local a, b = saved:getPixel(x, y):getColorRGB24(), Screen.bb:getPixel(x, y):getColorRGB24()
+        if math.abs(a.r - b.r) > 4 or math.abs(a.g - b.g) > 4 or math.abs(a.b - b.b) > 4 then others = others + 1 end
+    end end
+    local kept = saved and look(saved, view.map) or 0 -- the darkest red may round to black
+    check(kept > 0.95 * red and others == 0, "a saved picture has the same colours", ("%s, %d red points, %d other than on the screen"):format(tostring(file), kept, others))
+    if file then os.execute(("cp '%s' '%s/pictures/saved-in-colour.png'"):format(file, OUT)) end
+
+    local swaps = Device.hasBGRFrameBuffer
+    Device.hasBGRFrameBuffer = function() return true end -- as on some Kobos, whose screens want blue first
+    UIManager:setDirty(view, "full"); wait(0.5)
+    local none, first = look(Screen.bb, view.map)
+    check(none == 0 and first == red, "where the screen wants blue first it gets blue first", first .. " points")
+    Device.hasBGRFrameBuffer = swaps
+
+    Screen:toggleNightMode(); UIManager:setDirty(view, "full"); wait(0.5)
+    local inverted = Screen.bb:getInverse()
+    Screen.bb:setInverse(0) -- what the glass shows, not what was meant
+    local by_night, cyan, _, off = look(Screen.bb, view.map, true)
+    picture("night")
+    Screen.bb:setInverse(inverted)
+    check(inverted == 1 and by_night > 0.95 * red and cyan == 0 and off == 0, "in night mode red stays red, on a dark sea", ("%d red points, %d cyan, %d with a wrong brightness"):format(by_night, cyan, off))
+    Screen:toggleNightMode(); UIManager:setDirty(view, "full"); wait(0.5)
+    check(look(Screen.bb, view.map) == red, "and by day all is as before")
+    local Blitbuffer, Painter = require("ffi/blitbuffer"), require("portolan/painter") -- off the edge: a small screen in the middle of a larger piece of memory, whose rest has to stay white
+    local memory = Blitbuffer.new(w, 3 * h, Blitbuffer.TYPE_BBRGB32); memory:fill(Blitbuffer.COLOR_WHITE)
+    local spoilt = 0
+    for _, at in ipairs{ { 0, -h / 2 }, { 0, h / 2 }, { -w / 2, 0 }, { w / 2, 0 } } do Painter.show(view.map, memory:viewport(0, h, w, h), math.floor(at[1]), math.floor(at[2])) end
+    for y = 0, 3 * h - 1 do if y < h or y >= 2 * h then for x = 0, w - 1 do if memory:getPixel(x, y):getColor8().a ~= 255 then spoilt = spoilt + 1 end end end end
+    check(spoilt == 0, "red never lands beside the screen, wherever the chart is put", spoilt .. " points")
+    UIManager:close(view)
+    check(guide():find("large red tent: a week", 1, true), "the guide calls them red here")
+    ui().portolan:show_sample(); wait(0.4); picture("sample-colours"); UIManager:close(top())
+    G_reader_settings:makeFalse("color_rendering")
+    Screen.refreshFullImp, Screen.hw_dithering = refresh, nil
+    ui().portolan:show_sample(); wait(0.4); picture("sample"); UIManager:close(top())
+    if flag then flag.callback() end
+    ui().portolan:show_sample(); wait(0.4); picture("sample-flags"); UIManager:close(top())
 end
 
 function stories.book()

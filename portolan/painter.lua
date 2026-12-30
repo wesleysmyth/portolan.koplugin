@@ -1,11 +1,14 @@
 -- Puts a chart and its letters together as a picture, with KOReader's fonts.
 local Blitbuffer = require("ffi/blitbuffer")
+local Device = require("device")
 local Font = require("ui/font")
-local Screen = require("device").screen
 local TextWidget = require("ui/widget/textwidget")
 local Chart = require("portolan/chart")
 local Png = require("portolan/png")
+local Red = require("portolan/red")
 local ffi = require("ffi")
+
+local Screen = Device.screen
 
 local Painter = { ADDRESS = "wesleysmyth.github.io/portolan.koplugin" } -- the same line as on pictures from the web page
 local FILES = { name = "NotoSerif-Italic.ttf", title = "NotoSerif-BoldItalic.ttf" }
@@ -37,7 +40,7 @@ local function measurer()
     end
 end
 
--- Returns a picture to blit or save, and the chart, which knows where each book lies.
+-- Returns the chart, which knows where each book lies, with its picture in grey.
 function Painter.paint(sheet, w, h, pause)
     local map = Chart.draw{ sheet = sheet, w = w, h = h, measure = measurer(), pause = pause }
     local picture = Blitbuffer.new(w, h, Blitbuffer.TYPE_BB8, map.ink.px, w)
@@ -49,8 +52,25 @@ function Painter.paint(sheet, w, h, pause)
     return map
 end
 
+-- Puts a chart on the screen.
+function Painter.show(map, screen, x, y)
+    local w, h = math.min(map.ink.w, screen:getWidth() - x), math.min(map.ink.h, screen:getHeight() - y)
+    screen:blitFrom(map.picture, x, y, 0, 0, w, h)
+    if not Screen:isColorEnabled() then return end
+    local swapped = Device:hasBGRFrameBuffer() -- KOReader decodes pictures for such a screen with red and blue swapped, so nothing swaps them later
+    local night = Screen.night_mode -- then all colours are turned into their opposites on the way to the glass, and red would arrive as cyan
+    Red.each(map.weeks, w, h, function(px, py)
+        if x + px < 0 or y + py < 0 then return end
+        local tone = map.ink.px[py * map.ink.w + px]
+        local r, g, b = Red.of(night and 255 - tone or tone)
+        if night then r, g, b = 255 - r, 255 - g, 255 - b end
+        if swapped then r, b = b, r end
+        screen:setPixel(x + px, y + py, Blitbuffer.ColorRGB32(r, g, b, 0xFF))
+    end)
+end
+
 -- Returns a copy with the address of the web page in the lower frame, for a picture that leaves the device.
-function Painter.addressed(picture)
+local function with_address(picture)
     local copy, w, h = picture:copy(), picture:getWidth(), picture:getHeight()
     local mark = Chart.imprint(w, h, Painter.ADDRESS, measurer())
     local x1, y1, x2, y2 = unpack(mark.gap)
@@ -60,9 +80,15 @@ function Painter.addressed(picture)
     return copy
 end
 
--- Saves a picture and returns whether it worked. It pauses while it packs, never with half a file on the device.
-function Painter.save(picture, file, pause)
-    local packed = Png.encode(ffi.cast("const uint8_t *", picture.data), picture:getWidth(), picture:getHeight(), picture.stride, pause)
+-- Saves a chart as a picture and returns whether it worked. It pauses while it packs, never with half a file on the device.
+function Painter.save(map, file, pause, addressed)
+    local picture = addressed and with_address(map.picture) or map.picture
+    local w, h, px, stride, palette = picture:getWidth(), picture:getHeight(), ffi.cast("const uint8_t *", picture.data), picture.stride, nil
+    if #map.weeks > 0 and Screen:isColorEnabled() then
+        px, palette = Red.numbered(px, w, h, stride, map.weeks, pause)
+        stride = w
+    end
+    local packed = Png.encode(px, w, h, stride, pause, palette)
     local f = io.open(file, "wb")
     if not f then return false end
     local written = f:write(packed)

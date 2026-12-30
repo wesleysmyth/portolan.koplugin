@@ -268,8 +268,9 @@ T.test("no dot of the route touches the flag or the cross in a book, even where 
     end
     function Stamps.cross(ink, x, y, size, v) marks[#marks + 1] = { x - size, y - size, x + size, y + size }; cross(ink, x, y, size, v) end
     local touched, dots = {}, 0
-    for seed = 1, 8 do
+    for seed = 1, 16 do
         local s = routed(sheet(15, seed))
+        s.flag_when_done = seed > 8
         for i, book in ipairs(s.books) do if i % 3 ~= 0 then book.status, book.read = "reading", 0.01 * (i % 5) end end
         marks = {}
         for _, leg in ipairs(draw(s, 758, 1024).route) do
@@ -282,6 +283,61 @@ T.test("no dot of the route touches the flag or the cross in a book, even where 
     end
     Stamps.flag, Stamps.cross = flag, cross
     T.ok(#touched == 0, ("%d of %d dots: %s"):format(#touched, dots, table.concat(touched, "; ")))
+end)
+
+-- A sheet of books read in the given numbers of days, all finished but every fourth.
+local function sheet_of_days(...)
+    local s = sheet(select("#", ...))
+    for i, book in ipairs(s.books) do
+        book.days, book.current, book.status, book.read = (select(i, ...)), false, "complete", 1
+        if i % 4 == 0 then book.status, book.read = "reading", 0.6 end
+    end
+    return s
+end
+
+T.test("one tells a week from a day by the body of the tent, not only by its size: a reader couldn't tell them apart at a glance", function()
+    local tents, tent = {}, Stamps.tent
+    function Stamps.tent(ink, x, y, size, u, body) tents[#tents + 1] = { x = x, y = y, size = size }; tent(ink, x, y, size, u, body) end
+    for _, paper in ipairs{ { 600, 800 }, { 758, 1024 }, { 1264, 1680 } } do
+        tents = {}
+        local map, dark, white = draw(sheet_of_days(16, 9, 5), paper[1], paper[2]), 0, 0
+        for _, t in ipairs(tents) do
+            local body, large = 0, false -- the brightest point well inside
+            for up = 0.2, 0.5, 0.05 do for aside = -0.5, 0.5, 0.05 do body = math.max(body, tone(map, t.x + aside * t.size, t.y - up * t.size)) end end
+            for _, week in ipairs(map.weeks) do large = large or week.x == t.x and week.y == t.y and week.size == t.size end
+            if large then dark = dark + (body < 110 and 1 or 0) else white = white + (body > 180 and 1 or 0) end
+        end
+        local name = paper[1] .. "x" .. paper[2]
+        T.equal(#map.weeks, 3, name .. ": weeks"); T.equal(dark, 3, name .. ": dark tents")
+        T.equal(#tents, 3 + 2 + 2 + 5, name .. ": tents"); T.equal(white, 9, name .. ": white tents")
+    end
+    Stamps.tent = tent
+end)
+
+T.test("a reader can have the flag for finished books: then the two signs change places, and nothing else moves", function()
+    local flag, cross, signs = Stamps.flag, Stamps.cross, {}
+    function Stamps.flag(ink, x, y, size, v) signs[#signs + 1] = { "flag", x, y, 1.5 * size + 2 * v }; flag(ink, x, y, size, v) end
+    function Stamps.cross(ink, x, y, size, v) signs[#signs + 1] = { "cross", x, y, size + 3 * v }; cross(ink, x, y, size, v) end
+    local function signs_of(s)
+        signs = {}
+        local map, names = draw(s, 1264, 1680), {}
+        for i, sign in ipairs(signs) do names[i] = sign[1] end
+        return map, table.concat(names, " "), signs
+    end
+    local s = sheet_of_days(3, 9, 5, 2, 1, 8, 20, 4)
+    local before, usual, at = signs_of(s)
+    s.flag_when_done = true
+    local after, swapped, now = signs_of(s)
+    Stamps.flag, Stamps.cross = flag, cross
+    T.equal(usual, "cross cross cross flag cross cross cross flag")
+    T.equal(swapped, "flag flag flag cross flag flag flag cross")
+    local near = {}
+    for i, sign in ipairs(now) do
+        T.ok(sign[2] == at[i][2] and sign[3] == at[i][3], "a sign has moved")
+        local reach = math.ceil(math.max(sign[4], at[i][4]))
+        for y = math.floor(sign[3]) - reach, math.ceil(sign[3]) + reach do for x = math.floor(sign[2]) - reach, math.ceil(sign[2]) + reach do near[y * 1264 + x] = true end end
+    end
+    for i = 0, 1264 * 1680 - 1 do if before.ink.px[i] ~= after.ink.px[i] and not near[i] then error(("at %d, %d"):format(i % 1264, math.floor(i / 1264))) end end
 end)
 
 -- Visits every chart with emblems, and tells how large its marks are.

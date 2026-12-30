@@ -267,6 +267,13 @@ T.test("a year on two sheets has a route on each, with the books of that sheet",
     end
 end)
 
+T.test("a sheet knows when its reader wants the flag for finished books", function()
+    local lib = library()
+    lib.add("Emma", "Austen")
+    T.equal(Logbook.sheets(lib.read(), 40, false, false, true)[1].flag_when_done, true)
+    T.ok(not Logbook.sheets(lib.read(), 40, true, true)[1].flag_when_done, "nobody asked for it")
+end)
+
 T.test("the kind of a book comes from its keywords, and a book without them is still a book", function()
     local lib = library()
     lib.add("The King of Elfland's Daughter", "Lord Dunsany", { state = { status = "complete", keywords = "Fantasy fiction\nFairies -- Fiction" } })

@@ -129,9 +129,12 @@ Stamps.landscapes = {
     [0] = { "peak", "pine" }, { "hill", "tree" }, { "peak", "tuft" }, { "dune", "palm" }, { "hill", "pine" }, { "house", "tree" }, { "peak", "hill" },
 }
 
-function Stamps.tent(ink, x, y, size, u)
-    ink:outline({ { x - size, y }, { x, y - size * 1.45 }, { x + size, y } }, 1.0 * u)
-    ink:line(x, y - size * 1.45, x + size * 0.12, y, 0.9 * u)
+Stamps.TALL = 1.45 -- a tent, in halves of its width
+Stamps.WEEK = 90   -- the body of a large tent. A small one is white: on paper this small, nobody tells them apart by their size
+
+function Stamps.tent(ink, x, y, size, u, body)
+    ink:outline({ { x - size, y }, { x, y - size * Stamps.TALL }, { x + size, y } }, 1.0 * u, body)
+    ink:line(x, y - size * Stamps.TALL, x + size * 0.12, y, 0.9 * u)
 end
 
 function Stamps.cross(ink, x, y, size, u)

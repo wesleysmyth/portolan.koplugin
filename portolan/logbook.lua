@@ -117,7 +117,7 @@ end
 
 -- One sheet for each year, or several of the same size where a year has more books than fit on one.
 -- On a sheet the books lie in the order of reading, or by author if one wants that. The route, for those who want it, always goes by the reading.
-function Logbook.sheets(books, most, authors_together, with_route)
+function Logbook.sheets(books, most, authors_together, with_route, flag_when_done)
     local years, by_year = {}, {}
     for _, b in ipairs(books) do
         local year = b.last_day:sub(1, 4)
@@ -132,7 +132,7 @@ function Logbook.sheets(books, most, authors_together, with_route)
             local some = {}
             for i = floor(#all * (part - 1) / parts) + 1, floor(#all * part / parts) do some[#some + 1] = all[i] end
             sheets[#sheets + 1] = sheet(year, authors_together and by_author(some) or some, part, parts, authors_together)
-            sheets[#sheets].route = with_route and some or nil
+            sheets[#sheets].route, sheets[#sheets].flag_when_done = with_route and some or nil, flag_when_done
         end
     end
     return sheets

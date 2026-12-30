@@ -390,18 +390,18 @@ local function draw_land(ink, map, isle, n, u, pause)
     end
 end
 
--- Where the way through a book ends: a cross if it was finished, else a flag. A large island gets larger marks, by v. The boxes are what is black in them: the cross, or pole and cloth.
+-- Where the way through a book ends: a cross or a flag. A large island gets larger marks, by v. The boxes are what is black in them: the cross, or pole and cloth.
 local function last_mark(isle, u)
-    local v, done = u * max(1, min(1.6, isle.scale / (95 * u))), isle.book.status == "complete"
+    local v, flag = u * max(1, min(1.6, isle.scale / (95 * u))), isle.flag
     local x, y = isle.shape.at(isle.book.read)
     x, y = isle.x + x * isle.scale, isle.y + y * isle.scale
-    local size = (done and 4.6 or 9) * v
-    return { stamp = done and Stamps.cross or Stamps.flag, x = x, y = y, size = size, v = v,
-        boxes = done and { { x - size, y - size, x + size, y + size } } or { { x, y - 1.5 * size, x, y }, { x, y - 1.5 * size, x + size, y - 0.8 * size } } }
+    local size = (flag and 9 or 4.6) * v
+    return { stamp = flag and Stamps.flag or Stamps.cross, x = x, y = y, size = size, v = v,
+        boxes = flag and { { x, y - 1.5 * size, x, y }, { x, y - 1.5 * size, x + size, y - 0.8 * size } } or { { x - size, y - size, x + size, y + size } } }
 end
 
--- The way through the book: a dotted line, a small tent for a day, a large one for a week, and how it ended.
-local function draw_way(ink, isle, u)
+-- The way through the book: a dotted line, a small tent for a day, a large dark one for a week, and how it ended. Adds the tents of the weeks to a list.
+local function draw_way(ink, isle, u, week_tents)
     local s, book, scale, mark = isle.shape, isle.book, isle.scale, last_mark(isle, u)
     local v = mark.v
     local function at(t) local x, y = s.at(t); return isle.x + x * scale, isle.y + y * scale end
@@ -420,7 +420,9 @@ local function draw_way(ink, isle, u)
     weeks = min(weeks, room); days = min(days, room - weeks)
     for k = 1, weeks + days do
         local x, y = at(book.read * k / (weeks + days + 1))
-        Stamps.tent(ink, x, y + 1.5 * v, (k <= weeks and 4.8 or 3.1) * v, v)
+        local tent = { x = x, y = y + 1.5 * v, size = (k <= weeks and 4.8 or 3.1) * v }
+        Stamps.tent(ink, tent.x, tent.y, tent.size, v, k <= weeks and Stamps.WEEK or nil)
+        if k <= weeks then week_tents[#week_tents + 1] = tent end
     end
     mark.stamp(ink, mark.x, mark.y, mark.size, v)
 end
@@ -428,7 +430,7 @@ end
 -- How far a point lies outside a box.
 local function beyond(box, x, y) return sqrt(max(0, box[1] - x, x - box[3]) ^ 2 + max(0, box[2] - y, y - box[4]) ^ 2) end
 
--- The way over the sea from book to book: from the cross in the one to the landing place of the next. Returns its legs, each with the places of its dots.
+-- The way over the sea from book to book: from the last mark in the one to the landing place of the next. Returns its legs, each with the places of its dots.
 local function draw_route(ink, map, isles, route, u, pause)
     local find, isle_of, all, marks, legs = Voyage.pilot(map, u, pause), {}, {}, {}, {}
     for n, isle in ipairs(isles) do
@@ -549,7 +551,7 @@ local function find_creatures(map, boxes, w, h, margin, largest, u, roll, pause)
     return found
 end
 
--- job: sheet (from the logbook; a route is drawn if it has one, and an emblem for every book that has a kind), w, h, measure(text, px, style) giving the width of a text, and pause(), called often.
+-- job: sheet (from the logbook; a route is drawn if it has one, and an emblem for every book that has a kind. A cross marks the finished books and a flag the others, with flag_when_done the other way round), w, h, measure(text, px, style) giving the width of a text, and pause(), called often.
 -- Returns the drawing and, apart from it, the texts: letters are the business of whoever has fonts.
 function Chart.draw(job)
     local sheet, w, h, pause = job.sheet, job.w, job.h, job.pause or function() end
@@ -557,7 +559,7 @@ function Chart.draw(job)
     local ink, margin = Chart.frame(w, h)
     pause()
     local items, scale, places, plate, texts, look = plan_sheet(sheet, w, h, margin, u, job.measure, pause)
-    local isles, boxes, names, ship, compass = {}, { plate }, {}, nil, nil
+    local isles, boxes, names, weeks, ship, compass = {}, { plate }, {}, {}, nil, nil
     for i, item in ipairs(items) do
         local left, top = places[i][1], places[i][2]
         if item.compass then
@@ -567,6 +569,7 @@ function Chart.draw(job)
         else
             local plan = item.plan(scale)
             local isle = { book = item.book, shape = item.shape, scale = plan.scale, x = left - plan.x1, y = top - plan.y1,
+                flag = (item.book.status == "complete") == (sheet.flag_when_done or false),
                 box = { left, top, left + plan.x2 - plan.x1, top + plan.y2 - plan.y1 } }
             local nx, ny = isle.x + plan.name_x, isle.y + plan.name_y
             for k, line in ipairs(item.lines) do
@@ -613,7 +616,7 @@ function Chart.draw(job)
     for n, isle in ipairs(isles) do
         if isle.shape then
             draw_land(ink, map, isle, n, u, pause); pause()
-            draw_way(ink, isle, u); pause()
+            draw_way(ink, isle, u, weeks); pause()
             draw_coast(ink, isle, u) -- last, so nothing can cover it
         else
             Stamps.wreck(ink, isle.x, isle.y, look.wreck, u)
@@ -626,7 +629,7 @@ function Chart.draw(job)
     Stamps.compass(ink, compass.x, compass.y, compass.r, u)
     Stamps.plate(ink, plate[1], plate[2], plate[3], plate[4], u)
     return {
-        ink = ink, texts = texts, isles = isles, ship = ship, compass = compass, creatures = creatures, emblems = emblems, route = route, margin = margin,
+        ink = ink, texts = texts, isles = isles, weeks = weeks, ship = ship, compass = compass, creatures = creatures, emblems = emblems, route = route, margin = margin,
         land = function(x, y) return map.owner_at(x, y) ~= 0 end,
         book_at = function(x, y)
             for _, things in ipairs{ emblems, isles } do for _, thing in ipairs(things) do

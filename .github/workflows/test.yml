@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        story: [chart, sleep, book]
+        story: [chart, sleep, signs, book]
         koreader: [v2026.07.1, latest]
         inch: [6, 7]
         exclude:

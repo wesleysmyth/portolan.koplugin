@@ -72,14 +72,15 @@ local function unpacked(z)
 end
 
 -- Packs a picture, whose points come from tone(x, y), and checks that a reader gets the same points. Returns the file.
-local function round_trip(w, h, tone, stride, pause)
+local function round_trip(w, h, tone, stride, pause, palette)
     stride = stride or w
     local px = ffi.new("uint8_t[?]", stride * h, 77)
     for y = 0, h - 1 do for x = 0, w - 1 do px[y * stride + x] = tone(x, y) end end
-    local file = Png.encode(px, w, h, stride, pause)
+    local file = Png.encode(px, w, h, stride, pause, palette)
     local list, stream = chunks(file), {}
     T.equal(list[1].name, "IHDR", "first chunk"); T.equal(list[#list].name, "IEND", "last chunk")
-    T.equal(list[1].data:sub(9), "\8\0\0\0\0", "grey, 8 bits"); T.equal(number(list[1].data, 1), w, "width"); T.equal(number(list[1].data, 5), h, "height")
+    T.equal(list[1].data:sub(9), palette and "\8\3\0\0\0" or "\8\0\0\0\0", "kind of picture"); T.equal(number(list[1].data, 1), w, "width"); T.equal(number(list[1].data, 5), h, "height")
+    if palette then T.equal(list[2].name, "PLTE", "second chunk"); T.equal(table.remove(list, 2).data, palette, "colours") end
     for i = 2, #list - 1 do T.equal(list[i].name, "IDAT", "chunk"); stream[#stream + 1] = list[i].data end
     local out = unpacked(table.concat(stream))
     T.equal(#out, (w + 1) * h, "bytes")
@@ -110,6 +111,12 @@ T.test("every length of a run", function()
 end)
 
 T.test("memory with room beside the picture", function() round_trip(50, 40, function(x, y) return x * y % 256 end, 64) end)
+
+T.test("a picture in colour has its colours in front, and one byte for each point as before", function()
+    local palette = {}
+    for i = 0, 255 do palette[i + 1] = string.char(i, 255 - i, i % 7) end
+    round_trip(120, 70, function(x, y) return (x * y + x) % 256 end, nil, nil, table.concat(palette))
+end)
 
 T.test("a drawing gets small", function()
     local file = round_trip(400, 400, function(x, y) local d = math.abs(math.sqrt((x - 200) ^ 2 + (y - 200) ^ 2) - 150); return d < 2 and d * 127 or 255 end)
