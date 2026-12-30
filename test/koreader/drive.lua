@@ -922,9 +922,13 @@ function stories.home()
     local built_so_far, painted_so_far = #built, painted
     wait(4)
     check(#built == built_so_far and painted == painted_so_far, "then it leaves the device alone", ("%d built, %d drawn"):format(#built, painted))
-    local size = card.w .. "x" .. card.h
-    local again = Painter.load(DataStorage:getFullDataDir() .. "/portolan/card-" .. size .. ".png", card.w, card.h, {})
-    check(again and differing(again.picture, card.picture.picture) == 0, "the file for the next start holds the same picture")
+    local function upvalue(f, name) for i = 1, 60 do local n, v = debug.getupvalue(f, i); if n == name or not n then return v end end end
+    local memory = upvalue(upvalue(Card.last, "kept"), "cards")
+    for size in pairs(memory) do memory[size] = nil end -- as after a new start of KOReader
+    local again = Card.last(card.w, card.h)
+    check(again and again ~= card.picture and differing(again.picture, card.picture.picture) == 0 and #again.weeks == #card.picture.weeks, "after a new start of KOReader the same picture is there again")
+    require("portolan/homes").freshen(); wait(1.5)
+    check(painted == painted_so_far, "and isn't drawn a second time")
 
     write("-- a tap")
     click((at_x or 0) + card.w / 2, (at_y or 0) + card.h / 2)
@@ -937,9 +941,10 @@ function stories.home()
     write("-- a book opened from there")
     click((at_x or 0) + card.w / 2, (at_y or 0) + card.h / 2)
     wait_until(function() return top().map end)
-    for _, isle in ipairs(top().map.isles) do if isle.book.title == "Emma" then top():show_book(isle.book); break end end
-    wait(0.3)
-    check(press("Open book"), "the island offers its book")
+    local view, book = top(), nil
+    for _, isle in ipairs(view.map.isles) do if isle.book.title == "Emma" then book = isle.book end end
+    check(book and book.file == emma, "the island knows its book")
+    view:onClose(); view.on_open(emma) -- as its button does, which some home screens give another look
     wait_until(function() return open_book() == emma end)
     check(open_book() == emma, "and it opens")
     to_home()
@@ -963,6 +968,28 @@ function stories.home()
     wait(1)
     check(newest().picture ~= card.picture and on_screen(newest()) < 3, "it shows on the card at once", ("%d drawn"):format(painted - painted_so_far))
     picture("genre")
+
+    write("-- colours, and the night")
+    local function count(name) -- red and cyan points on the glass
+        picture(name)
+        local screen, red, cyan = load_picture(OUT .. "/pictures/" .. name .. ".png"), 0, 0
+        local _, _, y1 = on_screen(newest())
+        for y = y1 or 0, (y1 or 0) + newest().h - 1 do for x = 0, screen:getWidth() - 1 do
+            local c = screen:getPixel(x, y):getColorRGB24()
+            if c.r > c.g + 60 then red = red + 1 elseif c.g > c.r + 60 then cyan = cyan + 1 end
+        end end
+        return red, cyan
+    end
+    G_reader_settings:makeTrue("color_rendering")
+    card = newest()
+    UIManager:broadcastEvent(Event:new("ColorRenderingUpdate"))
+    wait_until(function() return newest().picture ~= card.picture end, 20)
+    wait(1.5)
+    local red, cyan = count("colour")
+    check(red > 20 and cyan == 0, "the tents of the weeks are red on a screen with colours", ("%d red points, %d cyan"):format(red, cyan))
+    Device.screen:toggleNightMode(); UIManager:broadcastEvent(Event:new("ToggledNightMode")); UIManager:setDirty("all", "full"); wait(1.5)
+    red, cyan = count("night")
+    check(cyan == 0, "and never cyan at night", ("%d red points, %d cyan"):format(red, cyan))
 end
 
 local playing
