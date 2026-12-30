@@ -8,6 +8,10 @@ Every book is an island. The more pages, the more land. You sail in, cross it da
 
 A portolan is a sea chart of the Middle Ages, drawn by hand from what sailors had seen themselves.
 
+<img src="docs/libra-color.jpg" width="420" alt="Photo of an e-reader in a case with drawings of plants and animals. Its screen shows the sea chart of 2026 with ten books: islands with mountains, forests and palm trees, small red tents along the dotted lines, a whale, a sea serpent and a compass rose">
+
+*On a Kobo Libra Color. The photo and the books are from [jesst55](https://github.com/jesst55), with two switches on: the flag on finished books and the route from book to book.*
+
 **No KOReader? [Draw your chart in the browser](https://wesleysmyth.github.io/portolan.koplugin/)** from the export of Goodreads, StoryGraph, Libby, Hardcover, BookWyrm, LibraryThing or Openreads, or type your books. A Kobo works as it is, and Amazon sends you the reading history of your Kindle if you ask for it. Then the chart has your real reading days. There are guides for [Goodreads](https://wesleysmyth.github.io/portolan.koplugin/goodreads/), [StoryGraph](https://wesleysmyth.github.io/portolan.koplugin/storygraph/), [Kindle](https://wesleysmyth.github.io/portolan.koplugin/kindle/), [Kobo](https://wesleysmyth.github.io/portolan.koplugin/kobo/) and [Libby](https://wesleysmyth.github.io/portolan.koplugin/libby/). For an Xteink X4 or X3 with CrossPoint it makes [a sleep screen](https://wesleysmyth.github.io/portolan.koplugin/xteink/). A book gets the same island there and here.
 
 **Want to see your own chart before you install anything?** Open `koreader/settings/statistics.sqlite3` from your e-reader on the same page. It is read in your browser and not sent anywhere.
