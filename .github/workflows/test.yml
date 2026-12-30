@@ -20,6 +20,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # other people's code runs beside this folder
       - name: Get LuaJIT
         run: |
           case "$RUNNER_OS" in
@@ -38,16 +40,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        story: [chart, sleep, signs, book]
+        story: [chart, sleep, signs, book, home-bookshelf, home-simpleui, home-zenos]
         # with every change the oldest and the newest version that the README promises, once a week those that came out since
         koreader: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["latest", "nightly"]' || '["v2024.11", "v2026.07.1"]') }}
         inch: [6, 7]
         exclude:
           - { koreader: latest, inch: 7 }
           - { koreader: nightly, inch: 7 }
+          - { koreader: v2024.11, story: home-bookshelf } # the home screens are made by others, for a newer KOReader
+          - { koreader: v2024.11, story: home-simpleui }
+          - { koreader: v2024.11, story: home-zenos }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # other people's code runs beside this folder
       - name: Get the official KOReader
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,13 +71,31 @@ jobs:
             v2026.07.1) echo "299aadb28147a25e9432ced1214ea444a4184393b5ae97cf42402c8a61b1a1b0  ko.tar.xz" | sha256sum --check ;;
           esac
           mkdir "$RUNNER_TEMP/ko" && tar -xf ko.tar.xz -C "$RUNNER_TEMP/ko"
+      - name: Get the home screen, the version that was tried, once a week the newest
+        if: startsWith(matrix.story, 'home-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWEST: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          case ${{ matrix.story }} in
+            home-bookshelf) REPO=AndyHazz/bookshelf.koplugin TAG=v7.0.2 NAME=bookshelf.koplugin SUM=47df51a5f7ed59ed326f4e1d620b81cfab80ae319b20232939b2fd22a76736d5 ;;
+            home-simpleui) REPO=doctorhetfield-cmd/simpleui.koplugin TAG=3.2.1 NAME=simpleui.koplugin SUM=722312723576fcaf8b34e1163ac5b03e298b6bdb20a2bbcba1972b59bc13ff01 ;;
+            home-zenos) REPO=xZenLabs/zen-os TAG=v4.4.2 NAME=zenos.koplugin SUM=a1977c2df40ab3e9e783ced36da465dbe25c9f48a2f7438d22a9ced41a615320 ;;
+          esac
+          if [ "$NEWEST" = true ]; then TAG=$(gh release view --repo "$REPO" --json tagName --jq .tagName); fi
+          gh release download "$TAG" --repo "$REPO" --pattern "$NAME.zip" --output home.zip
+          if [ "$NEWEST" != true ]; then echo "$SUM  home.zip" | sha256sum --check; fi
+          echo "$NAME $TAG"
+          mkdir "$RUNNER_TEMP/home" && unzip -q home.zip -d "$RUNNER_TEMP/home"
+          echo "HOME_SCREEN=$RUNNER_TEMP/home/$NAME" >> "$GITHUB_ENV"
       - run: sudo apt-get update -qq && sudo apt-get install -qq -y xvfb xdotool imagemagick libsdl2-2.0-0 > /dev/null # SDL2: KOReader before 2026 has none of its own
       - name: Play the ${{ matrix.story }} story in it, on ${{ matrix.inch }} inches
         run: |
           mkdir "$RUNNER_TEMP/zip" "$RUNNER_TEMP/out"
           git archive --prefix=portolan.koplugin/ HEAD | tar x -C "$RUNNER_TEMP/zip"
           if [ ${{ matrix.inch }} = 7 ]; then SCREEN="1264 1680" DPI=300; else SCREEN="758 1024" DPI=212; fi
-          sudo unshare --net sudo -u "$USER" env DPI=$DPI sh test/koreader/run.sh ${{ matrix.story }} "$RUNNER_TEMP/ko" "$RUNNER_TEMP/zip" "$RUNNER_TEMP/out" $SCREEN
+          STORY=${{ matrix.story }}
+          sudo unshare --net sudo -u "$USER" env DPI=$DPI HOME_SCREEN="${HOME_SCREEN:-}" sh test/koreader/run.sh "${STORY%%-*}" "$RUNNER_TEMP/ko" "$RUNNER_TEMP/zip" "$RUNNER_TEMP/out" $SCREEN
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
