@@ -360,7 +360,7 @@ function stories.chart()
     check(text:find("Genre: Romance", 1, true), "a tap on the island tells what it means", (text:gsub("\n", " / ")))
     local info = ui().bookinfo
     info:show(emma); wait(0.5)
-    info:setCustomMetadata(emma, info:getDocProps(emma, nil, true), "keywords", "Horror tales\nGhost stories"); wait(0.5)
+    info:setCustomMetadata(emma, info.extendProps(require("docsettings"):open(emma):readSetting("doc_props"), emma), "keywords", "Horror tales\nGhost stories"); wait(0.5)
     info.kvp_widget:onClose(); wait(0.3)
     _, symbols = look()
     check(symbols == "Emma horror", "keywords that a reader has changed in KOReader count", symbols)
