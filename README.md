@@ -83,4 +83,6 @@ luajit test/run.lua
 
 `test/koreader/run.sh` installs the plugin in a real KOReader on a virtual screen and uses it like a reader would: it reads a book, taps islands, saves pictures, goes to sleep and compares the sleeping screen with the chart, point by point.
 
+The same pen draws GitHub accounts: [Here be repos](https://github.com/wesleysmyth/here-be-repos) turns your repositories into islands, for your profile page.
+
 Licence: [MIT](LICENSE)
