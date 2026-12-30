@@ -75,7 +75,7 @@ This works where KOReader has a sleep screen of its own: Kobo, Kindle (without a
 
 ## Compatibility
 
-**Reports from real e-readers:** it works great on a Kobo Clara BW, says a reader on [r/koreader](https://www.reddit.com/r/koreader/comments/1yuw9bq/), and on a Kobo Libra Color, says [another](https://github.com/wesleysmyth/portolan.koplugin/issues/1). I haven't tried it on a device myself. It is tested in the official KOReader v2026.07.1 for Linux, at the screen sizes of 6 and 7 inch readers. It is plain Lua and needs no network, so it should run wherever KOReader does. If you use it on a Kobo, Kindle, PocketBook or Android device, please [tell me](https://github.com/wesleysmyth/portolan.koplugin/issues/new?template=device.yml) how long the drawing takes and how it looks. A photo would help most, I don't have one of a real screen yet.
+**Reports from real e-readers:** it works great on a Kobo Clara BW, says a reader on [r/koreader](https://www.reddit.com/r/koreader/comments/1yuw9bq/), and on a Kobo Libra Color, says [another](https://github.com/wesleysmyth/portolan.koplugin/issues/1). I haven't tried it on a device myself. It is tested in the official KOReader v2026.07.1 for Linux, at the screen sizes of 6 and 7 inch readers. It is plain Lua and needs no network, so it should run wherever KOReader does. If you use it on a Kobo, Kindle, PocketBook or Android device, please [tell me](https://github.com/wesleysmyth/portolan.koplugin/issues/new?template=device.yml) how long the drawing takes and how it looks. A photo helps most, above all from a Kindle, a PocketBook or an Android reader: I have none of those yet.
 
 ## For developers
 
