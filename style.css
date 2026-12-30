@@ -38,7 +38,7 @@ summary { cursor: pointer; color: var(--red); width: max-content; max-width: 100
 
 #undated { margin: 0 0 12px; } #undated ul { list-style: none; margin: 0; padding: 0; max-width: none; max-height: 19em; overflow: auto; border-block: 1px solid var(--line); }
 #undated li { margin: 0; padding: 3px 0; border-bottom: 1px solid var(--line); color: var(--soft); } #undated li:last-child { border: 0; } #undated button { min-height: 34px; padding: 0 12px; margin: 2px 10px 2px 3px; color: var(--red); font-weight: 600; }
-#into { min-height: 34px; padding: 2px 6px; } #undated i { color: var(--ink); font-family: Chart, Georgia, serif; font-size: 1.1rem; }
+#into { min-height: 34px; padding: 2px 6px; } #undated i { color: var(--ink); font-family: Chart, Georgia, serif; font-style: normal; font-size: 1.1rem; }
 
 #head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 8px; }
 #head label { font-family: Chart, Georgia, serif; font-style: italic; font-size: 1.15rem; margin-right: auto; }
@@ -48,7 +48,7 @@ summary { cursor: pointer; color: var(--red); width: max-content; max-width: 100
 #books li { display: grid; grid-template: "title title title" "author pages gone" "genre genre genre" / minmax(0, 1fr) 5.2em 42px; border-bottom: 1px solid var(--line); padding: 5px 0; }
 #books input, #books select { border: 0; border-bottom: 1px dotted var(--edge); background: none; padding: 4px 6px; min-height: 34px; min-width: 0; width: 100%; border-radius: 3px; text-overflow: ellipsis; }
 #books input:hover, #books select:hover { background: var(--sheet); }
-.title { grid-area: title; font-family: Chart, Georgia, serif; font-style: italic; font-size: 1.1rem; }
+.title { grid-area: title; font-family: Chart, Georgia, serif; font-size: 1.1rem; }
 .sub { grid-area: author; display: flex; } .sub .author { flex: 1 1 0; color: var(--soft); } #books .sub select { flex: 0 0 auto; width: 7.6em; color: var(--soft); }
 .pages { grid-area: pages; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; } .pages::-webkit-inner-spin-button { appearance: none; }
 #books .gone { grid-area: gone; border: 0; background: none; padding: 0; min-height: 34px; color: var(--soft); font-size: 1.2rem; }

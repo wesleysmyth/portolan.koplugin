@@ -7,7 +7,7 @@ export const PAPERS = { // name, paper, ink, the year on the title plate
   parchment: ["Parchment", [243, 231, 203], [44, 29, 18], "#9d2c1f"], white: ["White", [255, 255, 255], [0, 0, 0], "#000"], night: ["Night", [18, 32, 45], [236, 225, 196], "#e39a7f"],
 };
 const BLACK = ["Black", [0, 0, 0], [255, 255, 255], "#fff"], LEAST_STRIP = 14;
-const font = (px, style) => `italic ${style === "title" ? 700 : 400} ${px}px Chart, "Noto Serif CJK SC", Georgia, serif`;
+const font = (px, style) => `${style === "title" ? 700 : 400} ${px}px Chart, "Noto Serif CJK SC", Georgia, serif`; // Chart only has italics. To ask for them would also lean over the letters of every script that has none, like Chinese
 const widths = new Map(), ruler = document.createElement("canvas").getContext("2d");
 function measure(text, px, style) { // letters grow evenly, so one measurement does for all sizes
   const key = style + text;
