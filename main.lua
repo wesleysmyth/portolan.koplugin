@@ -33,6 +33,7 @@ local BY_AUTHOR = "portolan_by_author" -- missing means no
 local ROUTE = "portolan_route"         -- missing means no
 local KINDS = "portolan_kinds"         -- missing means no
 local FLAG_WHEN_DONE = "portolan_flag_when_done" -- missing means no
+local OFF_CHART = "portolan_off_chart" -- { [name of a book] = true }, missing means none
 
 local Portolan = WidgetContainer:extend{ name = "portolan", is_doc_only = false }
 
@@ -42,11 +43,28 @@ local function by_author() return G_reader_settings:isTrue(BY_AUTHOR) end
 local function with_route() return G_reader_settings:isTrue(ROUTE) end
 local function with_kinds() return G_reader_settings:isTrue(KINDS) end
 local function flag_when_done() return G_reader_settings:isTrue(FLAG_WHEN_DONE) end
+local function off_chart() return G_reader_settings:readSetting(OFF_CHART) or {} end
+
+local function names_off_chart()
+    local names = {}
+    for name in pairs(off_chart()) do names[#names + 1] = name end
+    table.sort(names)
+    return names
+end
+
+-- Makes a new table each time: a drawing in the background goes on with the one it has begun with.
+local function set_off_chart(name, is_off)
+    local off = {}
+    for other in pairs(off_chart()) do off[other] = true end
+    off[name] = is_off or nil
+    G_reader_settings:saveSetting(OFF_CHART, next(off) and off or nil)
+end
 
 -- Changes with every switch and whenever something new was read. Whoever only changes a book's keywords sees that on the sleep screen after the next reading.
 local function mark()
     return Source.mark() .. (by_author() and " by author" or "") .. (with_route() and " with route" or "") .. (with_kinds() and " with kinds" or "")
         .. (flag_when_done() and " with flags when done" or "") .. (Screen:isColorEnabled() and " in colour" or "")
+        .. (next(off_chart()) and " without " .. table.concat(names_off_chart(), ", ") or "")
 end
 
 function Portolan:onDispatcherRegisterActions()
@@ -59,6 +77,23 @@ function Portolan:init()
     if not Sleep.drawn_today() then self:freshen() end
 end
 
+-- One line with a tick for each book that was taken off the chart. The lines stay until the menu is left, so a wrong tap is no harm.
+function Portolan:off_chart_items()
+    local items = {}
+    for i, name in ipairs(names_off_chart()) do
+        local title_and_author = name:gsub("\n$", ""):gsub("\n", ", ")
+        items[i] = {
+            text = title_and_author,
+            checked_func = function() return off_chart()[name] == true end,
+            callback = function()
+                set_off_chart(name, not off_chart()[name])
+                self:changed()
+            end,
+        }
+    end
+    return items
+end
+
 -- A line of the menu for something that changes the chart, and is off at first.
 function Portolan:switch(setting, text, help_text)
     return {
@@ -66,7 +101,7 @@ function Portolan:switch(setting, text, help_text)
         checked_func = function() return G_reader_settings:isTrue(setting) end,
         callback = function()
             G_reader_settings:flipNilOrFalse(setting)
-            self:freshen()
+            self:changed()
         end,
     }
 end
@@ -83,6 +118,12 @@ function Portolan:addToMainMenu(menu_items)
             _("It stands beside or below the name: a heart for romance, a stiletto for crime, an anchor for adventure and seventeen more. Tap an island to read what its symbol means.\n\nThe genre comes from the book's keywords. There is no symbol if none of them fits, if the book is no longer on the device or in KOReader's history, or if there is no room near its name. You can change the keywords in KOReader, in the information about the book.")),
         self:switch(FLAG_WHEN_DONE, _("Put the flag on finished books"),
             _("Normally a cross marks the books you have finished, and in the others a flag shows how far you got. With this switched on it is the other way round: a flag for every land you have conquered, and the cross marks the spot you have reached.")),
+        {
+            text = _("Books taken off the chart"),
+            help_text = _("To take a book off the chart, tap its island and choose “Take off the chart”. It is listed here from then on. Remove its tick to bring it back.\n\nThe other islands keep their shapes, but not always their places."),
+            enabled_func = function() return next(off_chart()) ~= nil end,
+            sub_item_table_func = function() return self:off_chart_items() end,
+        },
         {
             text = _("Web address on saved pictures"),
             help_text = _("One small line in the lower frame tells whoever sees the picture where it comes from. It is only on pictures you save, never on the chart in KOReader or on the sleep screen."),
@@ -104,8 +145,9 @@ function Portolan:addToMainMenu(menu_items)
 end
 
 function Portolan:sheets(w, h, pause)
-    local together, route, kinds, flag = by_author(), with_route(), with_kinds(), flag_when_done() -- before the first pause, or the sleep screen's mark would name something else than its picture shows
-    return Logbook.sheets(Logbook.books(Source.read(self.ui, pause, kinds)), Chart.most_books(w, h), together, route, flag)
+    local together, route, kinds, flag, off = by_author(), with_route(), with_kinds(), flag_when_done(), off_chart() -- before the first pause, or the sleep screen's mark would name something else than its picture shows
+    local books, days, states = Source.read(self.ui, pause, kinds)
+    return Logbook.sheets(Logbook.books(books, days, states, off), Chart.most_books(w, h), together, route, flag)
 end
 
 -- Shows a message while something is being worked out.
@@ -134,17 +176,45 @@ end
 
 -- Not called "view": inside a book KOReader puts its own page view under that name.
 function Portolan:viewer(sheets, at, is_sample)
-    return View:new{
+    local view
+    view = View:new{
         sheets = sheets, at = at,
         on_save = function(map, sheet) self:save_picture(map, sheet) end,
         on_open = function(file) if self.ui.document then self.ui:switchDocument(file) else self.ui:openFile(file) end end,
+        on_take_off = not is_sample and function(book) self:offer_to_take_off(book, view) end or nil,
         sleep = not is_sample and Device:supportsScreensaver() and { is_on = Sleep.is_on, set = function(on) self:set_sleep_screen(on) end } or nil,
     }
+    return view
+end
+
+-- Asks first: drawing takes a while, and nobody should think that this deletes the book.
+function Portolan:offer_to_take_off(book, view)
+    UIManager:show(ConfirmBox:new{
+        text = T(_("Take this book off the chart?\n\n%1\n\nNothing is deleted: the book and its reading statistics stay as they are. To bring it back, look in the menu of Portolan under “Books taken off the chart”."), book.title),
+        ok_text = _("Take off"),
+        ok_callback = function() UIManager:nextTick(function() self:take_off(book, view) end) end, -- KOReader closes the question only after this
+    })
+end
+
+function Portolan:take_off(book, view)
+    set_off_chart(book.name, true)
+    local sheets = meanwhile(_("Drawing the chart…"), function()
+        local sheets = self:sheets(Screen:getWidth(), Screen:getHeight(), no_pause)
+        if #sheets > 0 then view:draw(sheets, Logbook.instead(sheets, view.sheets[view.at])) end
+        return sheets
+    end)
+    if sheets and #sheets == 0 then -- that was the only book
+        Sleep.switch_off()
+        view:onClose()
+        self:offer_sample()
+    end
+    self:changed()
 end
 
 function Portolan:offer_sample()
     UIManager:show(ConfirmBox:new{
-        text = _("There is no book to draw yet.\n\nThe chart is made from KOReader's reading statistics, so those have to be switched on. A book gets its island after ten minutes of reading."),
+        text = next(off_chart()) and _("There is no book to draw.\n\nTo bring back the ones you took off the chart, look in the menu of Portolan under “Books taken off the chart”.\n\nOther books get an island after ten minutes of reading, if KOReader's reading statistics are switched on.")
+            or _("There is no book to draw yet.\n\nThe chart is made from KOReader's reading statistics, so those have to be switched on. A book gets its island after ten minutes of reading."),
         ok_text = _("Show a sample"),
         ok_callback = function() self:show_sample() end,
     })
@@ -175,7 +245,7 @@ Symbol near a name: the genre
 
 Books by the same author share a landscape.
 
-Tap an island for its book. Tap the sea to save the picture and for everything else. Swipe for other years.]]), tents, signs),
+Tap an island to see its book or to take it off the chart. Tap the sea to save the picture and for everything else. Swipe for other years.]]), tents, signs),
     })
 end
 
@@ -233,11 +303,13 @@ end
 
 function Portolan:onCloseDocument() self:freshen() end
 
--- KOReader's switch for colours. Some devices restart right after it, so the picture has to count as old until a new one is done.
-function Portolan:onColorRenderingUpdate()
+-- After a change to what the chart shows. The picture counts as old until a new one is done, for KOReader may be closed before that.
+function Portolan:changed()
     Sleep.outdate()
     self:freshen()
 end
+
+Portolan.onColorRenderingUpdate = Portolan.changed -- KOReader's switch for colours. Some devices restart right after it
 
 function Portolan:onResume() if not Sleep.drawn_today() then self:freshen() end end
 

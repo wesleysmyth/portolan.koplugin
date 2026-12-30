@@ -100,6 +100,7 @@ local TOGETHER = "Keep an author's books together"
 local ROUTE = "Draw the route from book to book"
 local GENRE = "Draw a symbol for each book's genre"
 local FLAG = "Put the flag on finished books"
+local OFF = "Books taken off the chart"
 
 local function menu_texts()
     local menu = ui().menu
@@ -126,6 +127,31 @@ local function close_book()
     wait(0.6)
 end
 
+local function press(text)
+    local button = find_button(top(), text)
+    if button then button.callback() end
+    wait(0.4)
+    return button ~= nil
+end
+
+-- Takes a book off the chart on the screen, as a reader does. With a name for the pictures of its steps, if somebody wants to see them.
+local function take_off(view, title, name)
+    for _, isle in ipairs(view.map.isles) do if isle.book.title == title then view:show_book(isle.book) end end
+    if name then wait(0.4); picture(name .. "-tapped") end
+    press("Take off the chart")
+    if name then picture(name .. "-asked") end
+    local question, map = top(), view.map
+    if not question.ok_callback then return end
+    question.ok_callback(); UIManager:close(question) -- in KOReader's order
+    wait_until(function() return view.map ~= map or no_message() and top() ~= view end, 15)
+end
+
+local function books_on(map) -- in the order of the islands
+    local titles = {}
+    for i, isle in ipairs(map and map.isles or {}) do titles[i] = isle.book.title end
+    return table.concat(titles, ", ")
+end
+
 local function more_books_this_year()
     for i = 1, 3 do
         database(function(conn) conn:exec(("INSERT INTO book (id, title, authors, pages, total_read_pages, md5) VALUES (%d, 'Book %d', 'Someone', 300, 290, 'x%d')"):format(200 + i, i, i)) end)
@@ -141,7 +167,7 @@ function stories.chart()
     write("-- nothing read yet")
     check(ui().portolan ~= nil, "the plugin is loaded")
     local texts = menu_texts()
-    check(texts == "Show the chart, Show a sample chart, Keep an author's books together, Draw the route from book to book, Draw a symbol for each book's genre, Put the flag on finished books, Web address on saved pictures, How to read the chart, About Portolan", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
+    check(texts == "Show the chart, Show a sample chart, Keep an author's books together, Draw the route from book to book, Draw a symbol for each book's genre, Put the flag on finished books, Books taken off the chart, Web address on saved pictures, How to read the chart, About Portolan", "its menu is in KOReader's, without a sleep screen where KOReader has none", texts)
     show()
     local box = top()
     check(box.text and box.text:find("no book to draw yet"), "without books it explains itself")
@@ -455,6 +481,31 @@ function stories.sleep()
     if flag then flag.callback() end
     wait_until(function() return read(Sleep.file) == by_time end, 15)
     check(read(Sleep.file) == by_time and not Sleep.is_old(require("portolan/source").mark()), "and back")
+    show()
+    local view = top()
+    take_off(view, "Book 2")
+    UIManager:close(view)
+    local source, OFF_NOW = require("portolan/source"), " without Book 2\nSomeone"
+    wait_until(function() return not Sleep.is_old(source.mark() .. OFF_NOW) end, 15)
+    local without = read(Sleep.file)
+    check(without ~= by_time and not Sleep.is_old(source.mark() .. OFF_NOW), "a book taken off the chart leaves the sleep screen, too, without waiting for the next book")
+    local line = menu_item(OFF).sub_item_table_func()[1]
+    local pauses = 0
+    ui().portolan:draw_sleep_screen(function() pauses = pauses + 1; if pauses == 1 and line then line.callback() end end) -- brought back as soon as the drawing has begun
+    check(read(Sleep.file) == without and not Sleep.is_old(source.mark() .. OFF_NOW), "a drawing that has begun goes on with the books it began with, and is kept as such")
+    wait_until(function() return read(Sleep.file) == by_time end, 15)
+    check(read(Sleep.file) == by_time and not Sleep.is_old(source.mark()), "and then the book is back there as well")
+    local Quietly = require("portolan/quietly")
+    local run = Quietly.run
+    Quietly.run = function() end -- KOReader is closed before anything is drawn
+    if line then line.callback() end
+    Quietly.run = run
+    check(read(Sleep.file) == by_time and not Sleep.drawn_today(), "closed too early, KOReader still knows that the picture is old")
+    ui():handleEvent(Event:new("Resume"))
+    wait_until(function() return read(Sleep.file) == without end, 15)
+    check(read(Sleep.file) == without, "and makes up for it when it wakes")
+    if line then line.callback() end
+    wait_until(function() return read(Sleep.file) == by_time end, 15)
     local function colours(on) -- as KOReader's own menu does it
         G_reader_settings:saveSetting("color_rendering", on)
         UIManager:broadcastEvent(Event:new("ColorRenderingUpdate"))
@@ -518,6 +569,16 @@ function stories.sleep()
     Sleep.notes:delSetting("before")
     ui().portolan:set_sleep_screen(false)
     check(not Sleep.is_on() and G_reader_settings:isTrue("screensaver_show_message"), "with its notes lost, it can still be switched off, and the message is there")
+    G_reader_settings:saveSetting("screensaver_type", "cover")
+    ui().portolan:set_sleep_screen(true); wait_until(no_message)
+    local others = {}
+    for _, sheet in ipairs(ui().portolan:sheets(paper_w, paper_h, function() end)) do for _, book in ipairs(sheet.books) do if book.title ~= "Kim" then others[book.name] = true end end end
+    G_reader_settings:saveSetting("portolan_off_chart", others)
+    show()
+    view = top()
+    check(Sleep.is_on() and books_on(view.map) == "Kim", "one book is left", books_on(view.map))
+    take_off(view, "Kim")
+    check(not Sleep.is_on() and G_reader_settings:readSetting("screensaver_type") == "cover", "when the last book is taken off, the device doesn't go on sleeping behind a chart that shows it")
 end
 
 function stories.signs()
@@ -676,6 +737,101 @@ function stories.book()
     if view.map then view:onClose() end
     wait(0.5)
     close_book()
+
+    write("-- a book taken off the chart")
+    fill_statistics(tonumber(os.date("%Y")) - 1)
+    database(function(conn) -- a file with somebody's highlights, exported into the folder with the books
+        conn:exec("INSERT INTO book (id, title, authors, pages, total_read_pages, md5) VALUES (300, 'James Joyce - Ulysses', 'N/A', 40, 40, 'notes')")
+        conn:exec("INSERT INTO page_stat_data (id_book, page, start_time, duration, total_pages) SELECT 300, 1, MAX(start_time) + 3600, 700, 40 FROM page_stat_data WHERE id_book = (SELECT id FROM book WHERE title = 'Ulysses')")
+    end)
+    more_books_this_year()
+    local function statistics() return database(function(conn) return ("%d books, %d seconds"):format(tonumber(conn:rowexec("SELECT COUNT(*) FROM book")), tonumber(conn:rowexec("SELECT SUM(duration) FROM page_stat_data"))) end) end
+    local off = menu_item(OFF)
+    check(off and not off.enabled_func() and #off.sub_item_table_func() == 0, "nothing is off the chart at first, and the menu shows that")
+    show()
+    view = top()
+    check(books_on(view.map) == "Book 1, Book 2, Book 3, Emma", "four books this year", books_on(view.map))
+    local whole, all_read = view.map.picture:copy(), statistics()
+    local box = view.map.isles[2].box
+    click((box[1] + box[3]) / 2, (box[2] + box[4]) / 2)
+    picture("book-two")
+    check(press("Take off the chart"), "a tap on an island offers to take it off")
+    local question = top()
+    check(question.text and question.text:find("Book 2", 1, true) and question.text:find("Nothing is deleted", 1, true), "it asks first, and says that nothing gets lost", question.text and question.text:gsub("\n+", " / "))
+    picture("take-off")
+    UIManager:close(question); wait(0.4)
+    check(top() == view and books_on(view.map) == "Book 1, Book 2, Book 3, Emma" and not off.enabled_func(), "whoever thinks better of it still has all four")
+    take_off(view, "Book 2")
+    check(top() == view and books_on(view.map) == "Book 1, Book 3, Emma", "the chart on the screen goes on without the book", books_on(view.map))
+    picture("without-book-two")
+    view:turn(-1); wait(0.4)
+    picture("notes-before")
+    local before = #view.map.isles
+    take_off(view, "James Joyce - Ulysses", "notes")
+    check(top() == view and view.at == 1 and before == 15 and #view.map.isles == 14, "exported notes leave last year's sheet, and one stays there", #view.map.isles .. " books")
+    check(books_on(view.map):find("Ulysses", 1, true) and not books_on(view.map):find("James Joyce -", 1, true), "the book itself stays")
+    picture("notes-after")
+    UIManager:close(view)
+    check(statistics() == all_read and lfs.attributes(emma, "mode") == "file", "KOReader's statistics are as before", statistics())
+    local kept = {}
+    G_reader_settings:flush()
+    for name in pairs(require("luasettings"):open(G_reader_settings.file):readSetting("portolan_off_chart") or {}) do kept[#kept + 1] = name end
+    table.sort(kept)
+    check(table.concat(kept, "|") == "Book 2\nSomeone|James Joyce - Ulysses\n", "the choice is in KOReader's settings file, line breaks and all", (table.concat(kept, "|"):gsub("\n", ", ")))
+
+    local menu = ui().menu
+    menu:onShowMenu(); wait(0.5)
+    local touch = menu.menu_container[1]
+    for _, tab in ipairs(menu.tab_item_table) do for _, item in ipairs(tab) do if item.text and item.text:find("Portolan", 1, true) then touch:onMenuSelect(item) end end end
+    wait(0.4); picture("menu-with-list")
+    off = menu_item(OFF)
+    check(off.enabled_func(), "the menu has a list of them now")
+    touch:onMenuSelect(off); wait(0.4)
+    local lines = touch.item_table
+    check(#lines == 2 and lines[1].text == "Book 2, Someone" and lines[2].text == "James Joyce - Ulysses" and lines[1].checked_func() and lines[2].checked_func(), "with their authors and a tick each", #lines .. " lines")
+    picture("list")
+    touch:onMenuSelect(lines[1]); wait(0.4)
+    check(not lines[1].checked_func() and lines[2].checked_func() and #touch.item_table == 2, "without its tick a book is back, and its line is still there for second thoughts")
+    picture("list-unticked")
+    menu:onCloseFileManagerMenu(); wait(0.4)
+    check(#off.sub_item_table_func() == 1, "until the next time")
+    show()
+    check(books_on(top().map) == "Book 1, Book 2, Book 3, Emma" and differing(top().map.picture, whole) == 0, "the chart is the same as before, point for point")
+    UIManager:close(top())
+    read_a_book(emma)
+    show()
+    view = top()
+    check(books_on(view.map):find("Book 3", 1, true), "inside an open book")
+    take_off(view, "Book 3")
+    check(top() == view and not books_on(view.map):find("Book 3", 1, true) and books_on(view.map):find("Emma", 1, true), "a book can be taken off as well", books_on(view.map))
+    UIManager:close(view)
+    lines = menu_item(OFF).sub_item_table_func()
+    check(#lines == 2 and lines[1].text == "Book 3, Someone", "and the menu there has the list, too", #lines .. " lines")
+    for _, line in ipairs(lines) do line.callback() end
+    check(G_reader_settings:hasNot("portolan_off_chart"), "nothing is left in the settings when all are back")
+    close_book()
+    ui().portolan:show_sample(); wait(0.4)
+    local sample = top()
+    sample:show_book(sample.map.isles[1].book); wait(0.4)
+    check(find_button(top(), "Close") and not find_button(top(), "Take off the chart"), "the books of the sample stay where they are")
+    UIManager:close(top()); UIManager:close(sample)
+
+    write("-- the last book")
+    G_reader_settings:delSetting("portolan_off_chart")
+    local others = {}
+    for _, sheet in ipairs(ui().portolan:sheets(Device.screen:getWidth(), Device.screen:getHeight(), function() end)) do
+        for _, book in ipairs(sheet.books) do if book.title ~= "Emma" then others[book.name] = true end end
+    end
+    G_reader_settings:saveSetting("portolan_off_chart", others)
+    show()
+    view = top()
+    check(books_on(view.map) == "Emma", "only Emma is left", books_on(view.map))
+    take_off(view, "Emma")
+    check(top().text and top().text:find("no book to draw.", 1, true) and top().text:find("bring back", 1, true), "without her there is no chart, and it says how to get one again", top().text and top().text:gsub("\n+", " / "))
+    picture("none-left")
+    UIManager:close(top()); wait(0.3)
+    check(not top().map, "no empty chart stays behind")
+    G_reader_settings:delSetting("portolan_off_chart")
 
     write("-- broken statistics")
     os.rename(DataStorage:getSettingsDir() .. "/statistics.sqlite3", OUT .. "/statistics.sqlite3")

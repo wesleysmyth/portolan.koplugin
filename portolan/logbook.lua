@@ -22,14 +22,15 @@ end
 -- days:   rows { id, day = "2026-12-31", seconds, last = time of the last page }
 -- states: by md5, { status = "complete" | "reading" | "abandoned", percent = 0..1, file, keywords }, for files that still exist
 -- Keywords are only there if somebody wants to see the kinds of the books.
-function Logbook.books(books, days, states)
+-- off:    { [name] = true } for books that stay off the chart. By name, because a file that is written anew gets another fingerprint.
+function Logbook.books(books, days, states, off)
     local by_id, by_name, list = {}, {}, {}
     for _, row in ipairs(books) do
         local title, author = tidy(row.title), tidy(row.authors ~= "N/A" and row.authors or "") -- KOReader writes N/A for "no author"
         local name = title .. "\n" .. author
         local book = by_name[name]
         if not book then
-            book = { title = title, author = author, on = {}, days = 0, seconds = 0, last = -math.huge, share = 0, entries = {} }
+            book = { name = name, title = title, author = author, on = {}, days = 0, seconds = 0, last = -math.huge, share = 0, entries = {} }
             by_name[name], list[#list + 1] = book, book
         end
         book.entries[row.id] = { row = row, last = 0 }
@@ -47,7 +48,7 @@ function Logbook.books(books, days, states)
     end
     local kept = {}
     for _, book in ipairs(list) do
-        if book.seconds >= WORTH_A_MAP then
+        if book.seconds >= WORTH_A_MAP and not (off and off[book.name]) then
             local newest, state
             for _, e in pairs(book.entries) do
                 local row = e.row
@@ -143,6 +144,15 @@ function Logbook.front(sheets)
     local n = #sheets
     if n > 1 and sheets[n].parts == 1 and #sheets[n].books < A_START then return n - 1 end
     return n
+end
+
+-- The number of the sheet to go on with when a book has left another one: the same again, or the one before if that was its only book.
+function Logbook.instead(sheets, old)
+    local at = 1
+    for i, s in ipairs(sheets) do
+        if s.year < old.year or s.year == old.year and s.part <= old.part then at = i end
+    end
+    return at
 end
 
 return Logbook

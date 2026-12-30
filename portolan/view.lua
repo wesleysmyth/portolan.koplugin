@@ -18,6 +18,7 @@ local View = InputContainer:extend{
     covers_fullscreen = true,
     on_save = nil,     -- function(map, sheet)
     on_open = nil,     -- function(file)
+    on_take_off = nil, -- function(book), or nothing for a sample
     sleep = nil,       -- the sleep screen's switch: { is_on = function(), set = function(on) }, or nothing for a sample
 }
 
@@ -52,9 +53,13 @@ function View:turn(step)
     local wait = InfoMessage:new{ text = _("Drawing the chart…") }
     UIManager:show(wait)
     UIManager:forceRePaint()
-    self.at = self.at + step
-    self.map = Painter.paint(self.sheets[self.at], self.dimen.w, self.dimen.h)
+    self:draw(self.sheets, self.at + step)
     UIManager:close(wait)
+end
+
+function View:draw(sheets, at)
+    self.map = Painter.paint(sheets[at], self.dimen.w, self.dimen.h)
+    self.sheets, self.at = sheets, at
     self:onShow()
 end
 
@@ -98,7 +103,11 @@ function View:show_book(book)
             self.on_open(book.file)
         end }
     end
-    dialog = ButtonDialog:new{ title = table.concat(lines, "\n"), buttons = { row } }
+    local rows = { row }
+    if self.on_take_off then
+        table.insert(rows, 1, { { text = _("Take off the chart"), callback = function() UIManager:close(dialog); self.on_take_off(book) end } })
+    end
+    dialog = ButtonDialog:new{ title = table.concat(lines, "\n"), buttons = rows }
     UIManager:show(dialog)
 end
 

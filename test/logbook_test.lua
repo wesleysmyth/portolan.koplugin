@@ -14,7 +14,7 @@ local function library()
         lib.states[lib.books[id].md5] = more.state
         return id
     end
-    function lib.read() return Logbook.books(lib.books, lib.days, lib.states) end
+    function lib.read(off) return Logbook.books(lib.books, lib.days, lib.states, off) end
     return lib
 end
 
@@ -302,4 +302,50 @@ T.test("the sample has the keywords that a library gives to its books, but only 
     end
     T.equal(kinds(2026), "")
     T.equal(kinds(2026, true), "horror space love adventure horror space love crime love crime history adventure") -- not the three novels without a fitting keyword
+end)
+
+local function titles(books)
+    local names = {}
+    for i, b in ipairs(books) do names[i] = b.title end
+    return table.concat(names, " ")
+end
+
+T.test("a book taken off the chart stays away when its file is written anew, as exported notes are after each reading", function()
+    local lib = library()
+    lib.add("Emma", "Jane Austen")
+    lib.add("Jane Austen - Emma", nil, { md5 = "notes in March" })
+    local off = { [lib.read()[2].name] = true }
+    T.equal(titles(lib.read(off)), "Emma")
+    lib.add(" Jane  Austen - Emma ", "N/A", { md5 = "notes in April", days = { "2026-04-01" } })
+    T.equal(titles(lib.read(off)), "Emma")
+    T.equal(titles(lib.read()), "Emma Jane Austen - Emma", "and comes back whole")
+end)
+
+T.test("another author's book of the same title stays on the chart", function()
+    local lib = library()
+    lib.add("Poems", "Emily Dickinson")
+    lib.add("Poems", "John Keats")
+    local left = lib.read({ [lib.read()[1].name] = true })
+    T.equal(#left, 1); T.equal(left[1].author, "John Keats")
+end)
+
+T.test("the ship sails to the book read last among those on the chart", function()
+    local lib = library()
+    lib.add("Emma", "Jane Austen", { days = { "2026-03-01" }, state = { status = "reading", percent = 0.4 } })
+    lib.add("Notes", nil, { days = { "2026-03-02" }, state = { status = "reading", percent = 0.4 } })
+    local books = lib.read()
+    T.ok(books[2].current and not books[1].current)
+    T.ok(lib.read({ [books[2].name] = true })[1].current, "Emma has the ship")
+end)
+
+T.test("when a book leaves its sheet, the same sheet comes back, or the one before if there is none any more", function()
+    local function at(old, ...) return Logbook.instead({ ... }, old) end
+    local y24, y25, y26 = { year = "2024", part = 1 }, { year = "2025", part = 1 }, { year = "2026", part = 1 }
+    local second, third = { year = "2025", part = 2 }, { year = "2025", part = 3 }
+    T.equal(at(y25, y24, y25, y26), 2, "the year is still there")
+    T.equal(at(second, y24, y25, second, third, y26), 3, "so is its second part")
+    T.equal(at(third, y24, y25, second, y26), 3, "the last part is gone")
+    T.equal(at(y25, y24, y26), 1, "the year is gone")
+    T.equal(at(y26, y24, y25), 2, "the last year is gone")
+    T.equal(at(y24, y25, y26), 1, "the first year is gone")
 end)
