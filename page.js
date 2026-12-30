@@ -138,15 +138,18 @@ function bring(found, all) { // from the app for Licorice
   theirs = new Map([...theirs, ...structuredClone(found.years)]);
   take(found, "on this reader", " Each tent is a day or a week of reading. Licorice gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. If something is wrong, change it in the list.", "No book on this reader was open for ten minutes yet.", all);
 }
+function receive(found) { // whoever scans the app's code or opens its file didn't choose to lose anything
+  const mine = { years: new Map(years || []), undated };
+  if (![...mine.years.values()].includes(books) && ![[], CLASSICS.books].some((list) => same(books, list))) mine.years.set(year, books); // a list that was typed, or a year with a name of its own
+  const { clash, ...all } = join(mine, found, theirs);
+  if (clash.length && !confirm(`There is already another list for ${clash.join(", ")} in this browser. Put the books of this reader in its place?`)) { say("Nothing has changed. This is still your own list."); return; }
+  bring(found, all);
+}
 function fromReader() { // the link in the app's code
   const found = booksFromLicorice(location.hash, Date.now() / 1000);
   if (!found) return;
   history.replaceState(null, "", HERE + location.search); // whoever gets this address later has other books
-  const mine = { years: new Map(years || []), undated };
-  if (![...mine.years.values()].includes(books) && ![[], CLASSICS.books].some((list) => same(books, list))) mine.years.set(year, books); // a list that was typed, or a year with a name of its own
-  const { clash, ...all } = join(mine, found, theirs); // whoever scans a code didn't choose to lose anything
-  if (clash.length && !confirm(`There is already another list for ${clash.join(", ")} in this browser. Put the books of this reader in its place?`)) { say("This is still the list you had here last time."); return; }
-  try { bring(found, all); } catch (e) { say(e.message, true); }
+  try { receive(found); } catch (e) { say(e.message, true); }
 }
 async function openFile(file) {
   if (!file) return;
@@ -160,7 +163,7 @@ async function openFile(file) {
     else if (isZip(bytes)) take(await booksFromKindle(bytes), "in this Kindle history", FROM_KINDLE, NOTHING_ON_KINDLE);
     else {
       const text = textOf(bytes), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text), history = booksFromCrossPoint(text, Date.now() / 1000), reader = booksFromLicorice(text, Date.now() / 1000);
-      if (reader) bring(reader);
+      if (reader) receive(reader);
       else if (history) take(history, "in this history", " Each tent is a day or a week of reading. CrossPoint gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. A book counts as finished when you got past nine tenths of it. If that is wrong, change it in the list.", "No book in this history has ten minutes of reading yet.");
       else if (sessions) take(sessions, "in this table", FROM_KINDLE + " This table alone doesn’t say who wrote a book and whether you finished it, so all count as finished. The whole Kindle.zip knows both.", NOTHING_ON_KINDLE);
       else if (loans) take(loans, "in this timeline", " Libby knows what you borrowed, not what you finished, so take out what you didn’t read. It has no page counts, so all islands get the same size until you type them in.", "There is no loan in this Libby timeline. If you had filtered it, export it again without the filter.");
