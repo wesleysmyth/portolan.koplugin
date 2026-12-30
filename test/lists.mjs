@@ -143,6 +143,13 @@ test("a link says whether the route is drawn", async () => {
   assert.deepEqual(await unpack(await pack("2026", books, false, true)), { year: "2026", books, route: true });
   assert.deepEqual(await unpack(await pack("2026", books, true, true)), { year: "2026", books, together: true, route: true });
 });
+test("a link says whether the flag stands on the finished books, and is what it always was if not", async () => {
+  const books = [{ title: "Dune", author: "Herbert", pages: 600, status: "complete" }];
+  assert.deepEqual(await unpack(await pack("2026", books, false, false, false, true)), { year: "2026", books, flag: true });
+  assert.deepEqual(await unpack(await pack("2026", books, true, true, true, true)), { year: "2026", books, together: true, route: true, kinds: true, flag: true });
+  assert.equal(sheetOf("2026", books, null, false, false, false, true).flagWhenDone, true);
+  assert.ok(!("flagWhenDone" in sheetOf("2026", books)), "only for those who want it");
+});
 test("a link says whether an author's books lie together, and older links still work", async () => {
   const books = [{ title: "Emma", author: "Jane Austen", pages: 474, status: "complete" }], read = [{ ...books[0], on: [20260102, 20260103], read: 1 }];
   assert.deepEqual(await unpack(await pack("2026", books, true)), { year: "2026", books, together: true });

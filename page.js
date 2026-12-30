@@ -15,7 +15,7 @@ import { isZip } from "./zip.js";
 const $ = (id) => document.getElementById(id);
 const KEPT = "portolan", YEARS = [$("years"), $("into")]; // two menus of years: above the list, and where books without a date go
 const HARDCOVER = "", HERE = location.origin + location.pathname.replace(/index\.html$/, ""); // the public name of this page at Hardcover. Without one there is no button
-const FROM_KINDLE = " Each tent is a day or a week of reading. Amazon gives no page counts, so the land comes from your hours, 50 pages for each.", NOTHING_ON_KINDLE = "No book in this Kindle history was open for ten minutes yet.";
+const FROM_KINDLE = " A small empty tent is a day of reading, a large filled one a week. Amazon gives no page counts, so the land comes from your hours, 50 pages for each.", NOTHING_ON_KINDLE = "No book in this Kindle history was open for ten minutes yet.";
 const CLASSICS = { year: "2026", books: [["Dracula", "Bram Stoker", 418, "horror"], ["The Time Machine", "H. G. Wells", 118, "space"], ["Pride and Prejudice", "Jane Austen", 432, "love"], ["Treasure Island", "Robert Louis Stevenson", 311, "adventure"],
   ["Ulysses", "James Joyce", 783, "", "abandoned"], ["Frankenstein", "Mary Shelley", 280, "horror"], ["The War of the Worlds", "H. G. Wells", 192, "space"], ["Jane Eyre", "Charlotte Brontë", 532, "love"], ["The Hound of the Baskervilles", "Arthur Conan Doyle", 256, "crime"],
   ["Emma", "Jane Austen", 474, "love"], ["Heart of Darkness", "Joseph Conrad", 112], ["Great Expectations", "Charles Dickens", 544], ["A Study in Scarlet", "Arthur Conan Doyle", 145, "crime"], ["Kidnapped", "Robert Louis Stevenson", 276, "history"],
@@ -38,7 +38,7 @@ async function redraw() {
   $("save").disabled = $("link").disabled = $("share").disabled = !list.length; $("paper").classList.toggle("old", !list.length);
   if (!list.length) { $("done").textContent = "The first book makes the first island."; return; }
   $("wait").hidden = false;
-  const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null, together: $("together").checked, route: $("route").checked, kinds: $("kinds").checked }, [, w, h, panel = false] = SIZES[size], on = paper;
+  const chosen = { year: year.trim() || "a year", books: list, days: guest ? days : null, together: $("together").checked, route: $("route").checked, kinds: $("kinds").checked, flag: $("flag").checked }, [, w, h, panel = false] = SIZES[size], on = paper;
   await fontsFor(chosen);
   await new Promise((go) => setTimeout(go, 30)); // lets the browser show that something happens
   if (mine !== turn) return;
@@ -56,7 +56,7 @@ const remembered = () => { try { return JSON.parse(localStorage.getItem(KEPT)); 
 function changed(wait = 350) {
   clearTimeout(soon); soon = setTimeout(redraw, wait);
   if (years) listYears(); // the numbers of books
-  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], undated, ...(theirs.size && { theirs: [...theirs] }), paper, size, credit: $("credit").checked, together: $("together").checked, route: $("route").checked, kinds: $("kinds").checked })); } catch { /* a private window */ }
+  if (!guest) try { localStorage.setItem(KEPT, JSON.stringify({ year, books, years: years && [...years], undated, ...(theirs.size && { theirs: [...theirs] }), paper, size, credit: $("credit").checked, together: $("together").checked, route: $("route").checked, kinds: $("kinds").checked, flag: $("flag").checked })); } catch { /* a private window */ }
 }
 
 // ---- the list ----
@@ -136,7 +136,7 @@ function take(found, where, more = "", nothing = `There is no finished book ${wh
 function bring(found, all) { // from the app for Licorice
   if (found.years.size) size = "x4";
   theirs = new Map([...theirs, ...structuredClone(found.years)]);
-  take(found, "on this reader", " Each tent is a day or a week of reading. Licorice gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. If something is wrong, change it in the list.", "No book on this reader was open for ten minutes yet.", all);
+  take(found, "on this reader", " A small empty tent is a day of reading, a large filled one a week. Licorice gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. If something is wrong, change it in the list.", "No book on this reader was open for ten minutes yet.", all);
 }
 function receive(found) { // whoever scans the app's code or opens its file didn't choose to lose anything
   const mine = { years: new Map(years || []), undated };
@@ -158,13 +158,13 @@ async function openFile(file) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     say("Reading the file …");
     await new Promise((go) => setTimeout(go, 30)); // a large library takes some seconds
-    if (isDatabase(bytes) && isKobo(bytes)) take(booksFromKobo(bytes), "on this Kobo", " Each tent is a day or a week of reading. A Kobo counts words, not pages, so the pages are an estimate.", "No book on this Kobo was read yet.");
-    else if (isDatabase(bytes)) take(booksFromStatistics(bytes), "in these statistics", " Each tent is a day or a week of reading. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list.", "No book in these statistics was open for ten minutes yet.");
+    if (isDatabase(bytes) && isKobo(bytes)) take(booksFromKobo(bytes), "on this Kobo", " A small empty tent is a day of reading, a large filled one a week. A Kobo counts words, not pages, so the pages are an estimate.", "No book on this Kobo was read yet.");
+    else if (isDatabase(bytes)) take(booksFromStatistics(bytes), "in these statistics", " A small empty tent is a day of reading, a large filled one a week. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list.", "No book in these statistics was open for ten minutes yet.");
     else if (isZip(bytes)) take(await booksFromKindle(bytes), "in this Kindle history", FROM_KINDLE, NOTHING_ON_KINDLE);
     else {
       const text = textOf(bytes), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text), history = booksFromCrossPoint(text, Date.now() / 1000), reader = booksFromLicorice(text, Date.now() / 1000);
       if (reader) receive(reader);
-      else if (history) take(history, "in this history", " Each tent is a day or a week of reading. CrossPoint gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. A book counts as finished when you got past nine tenths of it. If that is wrong, change it in the list.", "No book in this history has ten minutes of reading yet.");
+      else if (history) take(history, "in this history", " A small empty tent is a day of reading, a large filled one a week. CrossPoint gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. A book counts as finished when you got past nine tenths of it. If that is wrong, change it in the list.", "No book in this history has ten minutes of reading yet.");
       else if (sessions) take(sessions, "in this table", FROM_KINDLE + " This table alone doesn’t say who wrote a book and whether you finished it, so all count as finished. The whole Kindle.zip knows both.", NOTHING_ON_KINDLE);
       else if (loans) take(loans, "in this timeline", " Libby knows what you borrowed, not what you finished, so take out what you didn’t read. It has no page counts, so all islands get the same size until you type them in.", "There is no loan in this Libby timeline. If you had filtered it, export it again without the filter.");
       else take(booksFrom(text, new Date().getFullYear()), "in this file");
@@ -190,7 +190,7 @@ for (const [key, [name, back]] of Object.entries(PAPERS)) {
 }
 for (const [key, [name]] of Object.entries(SIZES)) $("size").add(new Option(name, key));
 $("size").addEventListener("change", () => { size = $("size").value; changed(0); });
-for (const tick of ["credit", "together", "route", "kinds"]) $(tick).addEventListener("change", () => changed(0));
+for (const tick of ["credit", "together", "route", "kinds", "flag"]) $(tick).addEventListener("change", () => changed(0));
 $("year").addEventListener("input", () => { year = $("year").value; changed(); });
 for (const menu of YEARS) menu.addEventListener("change", () => openYear(menu.value));
 $("list").addEventListener("submit", (e) => e.preventDefault());
@@ -227,7 +227,7 @@ if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" }
 }
 $("link").addEventListener("click", async () => {
   let link = "", copied;
-  const making = pack(year, books.filter((b) => b.title.trim()), $("together").checked, $("route").checked, $("kinds").checked).then((c) => location.href.split("#")[0] + "#c=" + c);
+  const making = pack(year, books.filter((b) => b.title.trim()), $("together").checked, $("route").checked, $("kinds").checked, $("flag").checked).then((c) => location.href.split("#")[0] + "#c=" + c);
   try { // Safari wants the copying to begin at once, before the link is ready
     copied = navigator.clipboard.write([new ClipboardItem({ "text/plain": making.then((l) => new Blob([l], { type: "text/plain" })) })]).then(() => true, () => false);
   } catch { copied = false; }
@@ -243,7 +243,7 @@ async function start() {
   if (sent) try { kept = await unpack(sent[1]); guest = kept.books.length > 0; } catch { kept = null; }
   const broken = location.hash.startsWith("#c=") && !guest;
   if (!guest) try { kept = remembered(); kept = { ...kept, ...clean(kept.year, kept.books, 5000) }; } catch { kept = null; }
-  $("together").checked = kept?.together === true; $("route").checked = kept?.route === true; $("kinds").checked = kept?.kinds === true;
+  $("together").checked = kept?.together === true; $("route").checked = kept?.route === true; $("kinds").checked = kept?.kinds === true; $("flag").checked = kept?.flag === true;
   if (kept?.books?.length || kept?.undated?.length || kept?.years?.some?.((y) => y?.[1]?.length)) {
     year = kept.year; books = kept.books; days = kept.days ?? null;
     if (PAPERS[kept.paper]) paper = kept.paper;

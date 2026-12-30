@@ -450,6 +450,18 @@ function waves(ink, x, y, wide, u) {
 }
 const LANDSCAPES = [["peak", "pine"], ["hill", "tree"], ["peak", "tuft"], ["dune", "palm"], ["hill", "pine"], ["house", "tree"], ["peak", "hill"]];
 const CREATURES = ["serpent", "whale", "kraken"];
+const TALL = 1.45; // a tent, in halves of its width
+export const WEEK = 90; // the body of a large tent. A small one is white: on paper this small, nobody tells them apart by their size
+// Visits every point of the tents that lies on a paper of w by h.
+export function inTents(tents, w, h, visit) {
+  for (const { x, y, size } of tents) {
+    const top = y - size * TALL;
+    for (let py = max(0, ceil(top)); py <= min(h - 1, floor(y)); py++) {
+      const half = (py - top) / TALL;
+      for (let px = max(0, ceil(x - half)); px <= min(w - 1, floor(x + half)); px++) visit(py * w + px);
+    }
+  }
+}
 const Stamps = {
   peak(ink, x, y, size, u, roll) {
     const h = size * (0.95 + roll() * 0.35), wl = size * (0.55 + roll() * 0.2), wr = size * (0.6 + roll() * 0.25), px = x + (roll() - 0.5) * size * 0.2;
@@ -517,9 +529,9 @@ const Stamps = {
     ink.outline(shaped(x, y, s, -0.1, 0, -0.1, -0.7, 1, -0.7, 1, 0), 0.9 * u);
     ink.outline(shaped(x, y, s, -0.25, -0.68, 0.15, -1.25, 0.85, -1.25, 1.15, -0.68), 0.9 * u, 120);
   },
-  tent(ink, x, y, size, u) {
-    ink.outline([[x - size, y], [x, y - size * 1.45], [x + size, y]], 1.0 * u);
-    ink.line(x, y - size * 1.45, x + size * 0.12, y, 0.9 * u);
+  tent(ink, x, y, size, u, body) {
+    ink.outline([[x - size, y], [x, y - size * TALL], [x + size, y]], 1.0 * u, body);
+    ink.line(x, y - size * TALL, x + size * 0.12, y, 0.9 * u);
   },
   cross(ink, x, y, size, u) {
     for (const [thick, tone] of [[4.4 * u, 255], [2.3 * u, 0]]) {
@@ -855,11 +867,11 @@ function drawLand(ink, map, isle, n, u) {
   spots.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
   for (const p of spots) Stamps[p.kind](ink, p.x, p.y, kinds[0] === p.kind ? p.size : size, u, roll);
 }
-function lastMark(isle, u) { // where the way through a book ends: a cross if it was finished, else a flag. A large island gets larger marks, by v. The boxes are what is black in them: the cross, or pole and cloth
-  const { shape, book, scale } = isle, v = u * max(1, min(1.6, scale / (95 * u))), done = book.status === "complete", size = (done ? 4.6 : 9) * v, at = shape.at(book.read), x = isle.x + at[0] * scale, y = isle.y + at[1] * scale;
-  return { stamp: done ? "cross" : "flag", x, y, size, v, boxes: done ? [[x - size, y - size, x + size, y + size]] : [[x, y - 1.5 * size, x, y], [x, y - 1.5 * size, x + size, y - 0.8 * size]] };
+function lastMark(isle, u) { // where the way through a book ends: a cross or a flag. A large island gets larger marks, by v. The boxes are what is black in them: the cross, or pole and cloth
+  const { shape, book, scale } = isle, v = u * max(1, min(1.6, scale / (95 * u))), { flag } = isle, size = (flag ? 9 : 4.6) * v, at = shape.at(book.read), x = isle.x + at[0] * scale, y = isle.y + at[1] * scale;
+  return { stamp: flag ? "flag" : "cross", x, y, size, v, boxes: flag ? [[x, y - 1.5 * size, x, y], [x, y - 1.5 * size, x + size, y - 0.8 * size]] : [[x - size, y - size, x + size, y + size]] };
 }
-function drawWay(ink, isle, u) {
+function drawWay(ink, isle, u, weekTents) { // adds the tents of the weeks to a list
   const { shape: s, book, scale } = isle, mark = lastMark(isle, u), v = mark.v;
   const at = (t) => { const [x, y] = s.at(t); return [isle.x + x * scale, isle.y + y * scale]; };
   let long = 0, [px, py] = at(0);
@@ -867,7 +879,7 @@ function drawWay(ink, isle, u) {
   const many = max(3, floor(long / (5.6 * v)));
   for (let k = 0; k <= many; k++) { const [x, y] = at(k / many * book.read); ink.disc(x, y, 1.9 * v, 255); ink.disc(x, y, 1.05 * v, 0); }
   const room = max(0, floor(long / (13 * v)) - 1), weeks = min(floor(book.days / 7), room), days = min(book.days % 7, room - weeks);
-  for (let k = 1; k <= weeks + days; k++) { const [x, y] = at(book.read * k / (weeks + days + 1)); Stamps.tent(ink, x, y + 1.5 * v, (k <= weeks ? 4.8 : 3.1) * v, v); }
+  for (let k = 1; k <= weeks + days; k++) { const [x, y] = at(book.read * k / (weeks + days + 1)), tent = { x, y: y + 1.5 * v, size: (k <= weeks ? 4.8 : 3.1) * v }; Stamps.tent(ink, tent.x, tent.y, tent.size, v, k <= weeks ? WEEK : 255); if (k <= weeks) weekTents.push(tent); }
   Stamps[mark.stamp](ink, mark.x, mark.y, mark.size, v);
 }
 // How far a point lies outside a box.
@@ -1042,10 +1054,11 @@ function findCreatures(map, boxes, w, h, margin, largest, u, roll) {
 
 // sheet: { year, part, parts, pages, days, books: [{ title, author, pages, read, days, status, current }] }, pages and days may be null. together: an author's books are neighbours.
 // route: the same books in the order of reading, for a dotted line over the sea from each to the next. A book that has a kind, one of KINDS, gets an emblem where there is room.
-// measure(text, px, style) gives the width of a text. Returns the grey points and, apart from them, the texts.
+// flagWhenDone: a flag marks the finished books and a cross the others, instead of the other way round.
+// measure(text, px, style) gives the width of a text. Returns the grey points and, apart from them, the texts, and where the tents of the weeks stand.
 export function draw(sheet, w, h, measure) {
   const u = unit(w, h, sheet.books.length), [ink, margin] = frame(w, h, u), { items, scale, places, plate, lines: texts, look } = planSheet(sheet, w, h, margin, u, measure);
-  const isles = [], boxes = [plate], names = [];
+  const isles = [], boxes = [plate], names = [], weeks = [];
   let ship = null, compass = null;
   items.forEach((item, i) => {
     const [left, top] = places[i];
@@ -1055,7 +1068,7 @@ export function draw(sheet, w, h, measure) {
       boxes.push([left, top, left + bw, top + bh]);
       return;
     }
-    const plan = item.plan(scale), isle = { book: item.book, shape: item.shape, scale: plan.scale, x: left - plan.x1, y: top - plan.y1, box: [left, top, left + plan.x2 - plan.x1, top + plan.y2 - plan.y1] };
+    const plan = item.plan(scale), isle = { book: item.book, shape: item.shape, scale: plan.scale, flag: (item.book.status === "complete") === !!sheet.flagWhenDone, x: left - plan.x1, y: top - plan.y1, box: [left, top, left + plan.x2 - plan.x1, top + plan.y2 - plan.y1] };
     const nx = isle.x + plan.nameX, ny = isle.y + plan.nameY;
     item.lines.forEach((text, k) => texts.push({ text, x: floor(nx + 0.5), y: floor(ny + k * look.px * 1.18 + 0.5), px: look.px, style: "name" }));
     const name = [nx - item.nameW / 2 - 2 * u, ny - 1 * u, nx + item.nameW / 2 + 2 * u, ny + item.nameH];
@@ -1087,7 +1100,7 @@ export function draw(sheet, w, h, measure) {
   drawRipples(ink, map, u, roll);
   const route = sheet.route ? drawRoute(ink, map, isles, sheet.route, u) : [];
   isles.forEach((isle, k) => {
-    if (isle.shape) { drawLand(ink, map, isle, k + 1, u); drawWay(ink, isle, u); drawCoast(ink, isle, u); }
+    if (isle.shape) { drawLand(ink, map, isle, k + 1, u); drawWay(ink, isle, u, weeks); drawCoast(ink, isle, u); }
     else Stamps.wreck(ink, isle.x, isle.y, look.wreck, u);
   });
   if (ship) Stamps.ship(ink, ship.x, ship.y, ship.size, u, ship.bow);
@@ -1095,5 +1108,5 @@ export function draw(sheet, w, h, measure) {
   for (const e of emblems) EMBLEMS[e.book.kind](ink, e.x, e.y, e.size);
   Stamps.compass(ink, compass.x, compass.y, compass.r, u);
   Stamps.plate(ink, plate[0], plate[1], plate[2], plate[3], u);
-  return { w, h, px: ink.px, texts, isles, route, emblems, margin };
+  return { w, h, px: ink.px, texts, isles, route, emblems, weeks, margin };
 }

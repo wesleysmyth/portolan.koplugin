@@ -52,7 +52,7 @@ local function keep(name, s, w, h)
         for i, b in ipairs(s.route) do plain.route[i] = place[b] end
         for i, leg in ipairs(map.route) do dots[i] = leg.dots end
     end
-    index[#index + 1] = { name = name, w = w, h = h, sheet = plain, texts = map.texts, dots = dots, emblems = emblems }
+    index[#index + 1] = { name = name, w = w, h = h, sheet = plain, texts = map.texts, dots = dots, emblems = emblems, weeks = map.weeks }
 end
 for i, c in ipairs{ { 1, 758, 1024 }, { 3, 758, 1024 }, { 15, 758, 1024 }, { 15, 1264, 1680 }, { 32, 1264, 1680 }, { 15, 1680, 1264 }, { 22, 600, 800 }, { 9, 1080, 2160 } } do
     keep(("b%d-%dx%d"):format(c[1], c[2], c[3]), sheet(c[1], i), c[2], c[3])
@@ -76,6 +76,12 @@ for _, seed in ipairs{ 1, 2, 5 } do -- many books barely begun, whose flags stan
 end
 keep("route-sample", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, false, true)[1], 1264, 1680)
 keep("route-sample-by-author", Logbook.sheets(Logbook.books(Sample.tables(2026)), 32, true, true)[1], 758, 1024)
+
+for i, c in ipairs{ { 15, 758, 1024 }, { 32, 1264, 1680, "route" } } do -- the flag for finished books
+    local s = sheet(c[1], 60 + i)
+    s.flag_when_done, s.route = true, c[4] and s.books
+    keep(("flags-b%d-%dx%d"):format(c[1], c[2], c[3]), s, c[2], c[3])
+end
 
 local names = {}
 for kind in pairs(Kinds.names) do names[#names + 1] = kind end
