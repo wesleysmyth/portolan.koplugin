@@ -46,7 +46,7 @@ Xvfb "$DISPLAY" -screen 0 "${W}x${H}x24" >/dev/null 2>&1 &
 SCREEN=$!
 trap 'kill $SCREEN 2>/dev/null || true' EXIT
 sleep 1
-timeout "${LIMIT:-150}" "$KO/bin/koreader" "$OUT/books" > "$OUT/koreader.log" 2>&1 || echo "KOReader ended with code $?" >> "$OUT/result.txt"
+timeout "${LIMIT:-240}" "$KO/bin/koreader" "$OUT/books" > "$OUT/koreader.log" 2>&1 || echo "KOReader ended with code $?" >> "$OUT/result.txt"
 cat "$OUT/result.txt"
 grep -iE 'portolan.*(error|stopped|attempt)|attempt to|stack traceback' "$OUT/koreader.log" | head -20 || true
 grep -q '^done, 0 failed' "$OUT/result.txt"

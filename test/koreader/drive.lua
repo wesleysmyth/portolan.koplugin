@@ -1002,6 +1002,11 @@ function stories.home()
 
     if name == "bookshelf" then -- it has a second place for cards, a menu that is opened and closed
         local Menu, items = require("lib/bookshelf_start_menu"), require("lib/bookshelf_start_menu_model")
+        -- The book is still open under the shelf, and the menu closes it first. That writes down its last pages, which are worth a new picture.
+        painted_so_far = painted
+        require("lib/bookshelf_reader_park").runInFileManager()
+        wait_until(function() return painted > painted_so_far end)
+        wait(1.5)
         local asked, reload, shelf = 0, Menu._reload, top()
         Menu._reload = function(...) asked = asked + 1; return reload(...) end
         items.save{ { id = "sm_portolan", type = "module", module = "portolan_chart" } }
@@ -1016,13 +1021,15 @@ function stories.home()
         end
         painted_so_far = painted
         local there = open_menu()
-        check(there and painted == painted_so_far and not standing[there], "where fewer than four books have room there is no chart", ("%d x %d"):format(there.w, there.h))
+        check(not there.painted and painted == painted_so_far, "where fewer than four books have room there is only a name", ("%d x %d, %d drawn"):format(there.w, there.h, painted - painted_so_far))
+        check(not standing[there], "which nobody has to draw again")
         picture("start-menu")
-        click(there.dimen.x + there.w / 2, there.dimen.y + there.h / 2)
+        local row = top()._root_rows[1].row.dimen -- the card itself doesn't know its place, see on_screen
+        click(row.x + row.w / 2, row.y + row.h / 2)
         wait_until(function() return top().map end)
-        check(top().map, "but a tap opens the whole one")
+        check(top().map, "but a tap opens the whole chart")
         key("Escape")
-        if top() ~= shelf then top():_close(); wait(1) end
+        check(top() == shelf, "and the back key leads back to the shelf")
 
         require("lib/bookshelf_settings_store").save("start_menu_min_width", 600)
         there = open_menu()
