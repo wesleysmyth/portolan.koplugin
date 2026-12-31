@@ -943,6 +943,27 @@ function stories.home()
     key("Escape")
     check(not top().map, "and the back key leads back")
 
+    write("-- with keys")
+    local function on_card()
+        local home = top()
+        if name == "zenos" then
+            local target = home._zen_home_focus_targets and home._zen_home_focus_targets[home._zen_home_focus_index]
+            return target and target.component_id == "portolan_chart"
+        elseif name == "bookshelf" then
+            return home._cursorModule and home:_cursorModule()
+        end
+        local _, stop = home:focusedStop()
+        return stop and stop.id == "portolan_chart"
+    end
+    local presses = 0
+    while not on_card() and presses < 10 do key("Down"); presses = presses + 1 end
+    check(on_card(), "the arrow keys reach the card", presses .. " presses")
+    picture("keys")
+    key("Return")
+    wait_until(function() return top().map end)
+    check(top().map, "and Enter shows the whole chart")
+    key("Escape")
+
     write("-- a book opened from there")
     click((at_x or 0) + card.w / 2, (at_y or 0) + card.h / 2)
     wait_until(function() return top().map end)
