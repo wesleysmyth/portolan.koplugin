@@ -3,8 +3,11 @@
 --   ZenOS      https://github.com/xZenLabs/zen-os (README, "Plugin integration")
 --   Bookshelf  https://github.com/AndyHazz/bookshelf.koplugin (micromodules/README.md), which looks into bookshelf_modules/ by itself
 local Card = require("portolan/card")
+local InfoMessage = require("ui/widget/infomessage")
 local Screen = require("device").screen
+local UIManager = require("ui/uimanager")
 local logger = require("logger")
+local T = require("ffi/util").template
 local _ = require("gettext")
 
 local Homes = {}
@@ -81,6 +84,47 @@ function Homes.bookshelf()
         end,
         on_tap = open_chart,
     }
+end
+
+-- Only Bookshelf lets another plugin put a card on the reader's home screen. It asks that the reader has chosen it, with a tick for example.
+local function bookshelf_line()
+    local found, kit = pcall(require, "lib/bookshelf_module_kit")
+    if not found or type(kit) ~= "table" or not kit.setOnHomeShelf or not kit.onHomeShelf then return end
+    return {
+        help_text = _("The chart stands on your first shelf with books. Tap it there to open the whole chart. To move it or to change its width, hold the button of that shelf and tap “Modules”.\n\nA shelf that shows its books as a list has no place for it."),
+        checked_func = function() return kit.onHomeShelf(ID) end,
+        callback = function()
+            if not kit.setOnHomeShelf(ID, not kit.onHomeShelf(ID)) then
+                UIManager:show(InfoMessage:new{ text = _("Bookshelf has no shelf with books yet, so there is no place for the chart.") })
+            end
+        end,
+    }
+end
+
+local function line_with(way)
+    return { keep_menu_open = true, callback = function() UIManager:show(InfoMessage:new{ show_icon = false, text = way }) end }
+end
+
+-- For Portolan's menu: a line for each home screen that is there.
+function Homes.menu_lines()
+    local lines = {}
+    local function add(name, line)
+        if not line then return end
+        line.text = T(_("Show on the home screen of %1"), name)
+        lines[#lines + 1] = line
+    end
+    add("Bookshelf", bookshelf_line())
+    add("Simple UI", registry and line_with(_([[This is done in the settings of Simple UI:
+
+Settings → Home Screen → Edit Home Screen Layout → Page 1 (Home) → Add Module → Statistics → Portolan: chart of the books read
+
+There isn't enough room below “Recent Books”. Remove those with the bin, or tap “Add Page” and put the chart on “Page 2”.]])))
+    add("ZenOS", zen and line_with(_([[This is done in the settings of ZenOS:
+
+Tap the top of the screen, then the ring, then “Home” and “Widgets”.
+
+The page is full at first, so switch something off, for example “Book strip”. Then switch on “Portolan: chart of the books read”.]])))
+    return lines
 end
 
 -- Called for each new Portolan, and when a home screen says that it is ready.

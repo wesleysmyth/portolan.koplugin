@@ -843,6 +843,14 @@ function stories.book()
 end
 
 -- The chart as a card on a home screen that somebody else has made: the real one, which run.sh has put beside Portolan.
+-- Only Bookshelf lets another plugin put it there. Elsewhere Portolan's menu tells the way, and the story takes a short cut.
+local function line(text) -- of Portolan's menu, asked for directly, for ZenOS has a menu of its own
+    local menu = {}
+    ui().portolan:addToMainMenu(menu)
+    for _, item in ipairs(menu.portolan.sub_item_table) do if item.text == text then return item end end
+end
+local ON_HOME = { bookshelf = "Show on the home screen of Bookshelf", simpleui = "Show on the home screen of Simple UI", zenos = "Show on the home screen of ZenOS" }
+local WAY = { simpleui = "Add Module", zenos = "Widgets" }
 local PUT_ON = {
     simpleui = function()
         local store = require("infra/sui_store")
@@ -850,7 +858,7 @@ local PUT_ON = {
         for _, other in ipairs{ "currently", "recent" } do store:saveSetting("simpleui_hs_" .. other .. "_enabled", false) end
         require("engines/sui_screen_engine").refreshAllLiveImmediate(false)
     end,
-    bookshelf = function() return require("lib/bookshelf_module_kit").setOnHomeShelf("portolan_chart", true) end,
+    bookshelf = function() line(ON_HOME.bookshelf).callback() end,
     zenos = function()
         local store = require("config/preset_store")
         local home = store.getSettings("home")
@@ -902,8 +910,30 @@ function stories.home()
     to_home()
 
     write("-- before anything was read")
+    for other, text in pairs(ON_HOME) do check((line(text) ~= nil) == (other == name), other == name and "Portolan's menu has a line for this home screen" or "and none for " .. other) end
+    if WAY[name] then
+        line(ON_HOME[name]).callback()
+        wait(0.5)
+        check(top().text and top().text:find(WAY[name], 1, true), "which tells the way to the card")
+        picture("way")
+        UIManager:close(top()); wait(0.5)
+    end
     local ok, err = pcall(PUT_ON[name])
     check(ok, "the card can be put on the home screen", err and tostring(err))
+    if name == "bookshelf" then
+        local Kit, tick = require("lib/bookshelf_module_kit"), line(ON_HOME.bookshelf)
+        check(tick.checked_func() and Kit.onHomeShelf("portolan_chart"), "with one tap, and then the line has a tick")
+        tick.callback()
+        check(not tick.checked_func() and not Kit.onHomeShelf("portolan_chart"), "a second tap takes it off again")
+        local put = Kit.setOnHomeShelf
+        Kit.setOnHomeShelf = function() return false end -- what it says where no shelf holds books
+        tick.callback()
+        wait(0.5)
+        check(top().text and top().text:find("Bookshelf", 1, true) and not tick.checked_func(), "if Bookshelf has no place for it, the reader is told")
+        UIManager:close(top()); wait(0.5)
+        Kit.setOnHomeShelf = put
+        tick.callback()
+    end
     wait_until(function() return shown() == false end)
     check(shown() == false, "without books the card says so", #built .. " built")
     wait(1)
@@ -987,9 +1017,7 @@ function stories.home()
 
     write("-- a switch")
     before, painted_so_far = shown(), painted
-    local menu = {}
-    ui().portolan:addToMainMenu(menu) -- ZenOS has a menu of its own
-    for _, item in ipairs(menu.portolan.sub_item_table) do if item.text == GENRE then item.callback() end end
+    line(GENRE).callback()
     wait_until(function() return shown() ~= before end, 20)
     wait(1)
     check(shown() ~= before and on_screen(newest()) < 3, "it shows on the card at once", ("%d drawn"):format(painted - painted_so_far))
@@ -1041,7 +1069,7 @@ function stories.home()
         top():_close(); wait(1)
         check(top() == shelf and not standing[there], "and when it closes, its card is forgotten")
         asked, painted_so_far = 0, painted
-        for _, item in ipairs(menu.portolan.sub_item_table) do if item.text == GENRE then item.callback() end end
+        line(GENRE).callback()
         wait_until(function() return painted > painted_so_far end, 20)
         wait(1.5)
         check(painted > painted_so_far and asked == 0, "so a new picture doesn't wake the closed menu", ("%d drawn, %d times asked"):format(painted - painted_so_far, asked))

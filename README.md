@@ -73,7 +73,7 @@ If your KOReader starts with [Bookshelf](https://github.com/AndyHazz/bookshelf.k
 
 | Home screen | Where to add the card |
 |---|---|
-| Bookshelf | Hold the button of the **Home** shelf, tap **Modules**, then **Portolan** and **Chart of the books read**. It is there at once, and in the small window that opens you can move it and change its width. If the shelf has modules already, tap **Add module…** after **Modules** |
+| Bookshelf, 6.1 or newer | In Portolan's menu, tap **Show on the home screen of Bookshelf**. The chart stands on your first shelf with books then, unless that one shows them as a list. To move it or to change its width, hold the button of the shelf and tap **Modules** |
 | Simple UI | **Settings → Home Screen → Edit Home Screen Layout → Page 1 (Home) → Add Module → Statistics → Portolan: chart of the books read**. There isn't enough room below **Recent Books**, so remove those with the bin, or tap **Add Page** and put the chart on **Page 2** |
 | ZenOS | Tap the top of the screen, then the ring, then **Home** and **Widgets**. The page is full at first, so switch something off, for example **Book strip**, then switch on **Portolan: chart of the books read** |
 

@@ -137,6 +137,7 @@ function Portolan:addToMainMenu(menu_items)
         { text = _("How to read the chart"), keep_menu_open = true, callback = function() self:explain() end },
         { text = _("About Portolan"), keep_menu_open = true, callback = function() self:about() end },
     }
+    for i, line in ipairs(Homes.menu_lines()) do table.insert(items, 1 + i, line) end
     if Device:supportsScreensaver() then -- KOReader hides its own sleep screen settings elsewhere, too
         table.insert(items, 2, {
             text = _("Use as sleep screen"),
