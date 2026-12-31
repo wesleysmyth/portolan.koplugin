@@ -65,6 +65,20 @@ Switch on **Use as sleep screen** in the same menu. The chart is drawn ahead of 
 
 This works where KOReader has a sleep screen of its own: Kobo, Kindle (without advertisements), reMarkable, Cervantes and Sony PRS-T. On PocketBook and Android the device looks after that itself, so the menu doesn't offer it there. You can still look at the chart and save it as a picture.
 
+## On your home screen
+
+If your KOReader starts with [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin), [Simple UI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) or [ZenOS](https://github.com/xZenLabs/zen-os), the chart can be a card there. It fits itself to the place you give it, and a tap opens the whole chart.
+
+<img src="docs/home-zenos.png" width="49%" alt="The home page of ZenOS: the time, the date and below them the sample chart of 2026 with fifteen islands, a whale, a sea serpent and a compass rose"> <img src="docs/home-bookshelf.png" width="49%" alt="The home screen of Bookshelf: the book being read, and below it a wide, low chart that stands on a wooden shelf like a picture, with five islands">
+
+| Home screen | Where to add the card |
+|---|---|
+| Bookshelf | Hold a module, or the space between two of them, tap **Add** and choose **Chart of the books read** |
+| Simple UI | **Settings → Home Screen → Edit Home Screen Layout** |
+| ZenOS | **Zen Settings > Home > Widgets** |
+
+The card is drawn in the background after you have read, and kept, so your home screen doesn't wait for it. Tried with Bookshelf 7.0.2, Simple UI 3.2.1 and ZenOS 4.4.2.
+
 ## Good to know
 
 - The chart is made from KOReader's own reading statistics, so those have to be switched on. Portolan only reads them, and nothing leaves your device.
