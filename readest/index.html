@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Readest year in review 2026: your reading year as a sea chart</title>
+<meta name="description" content="Readest has your reading days, your pages and how each book ended in one backup file. Where to find it, and how to turn 2026 into an old sea chart with an island for every book. Free, and nothing is uploaded.">
+<link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/readest/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/readest/">
+<meta property="og:title" content="Your Readest year as a sea chart">
+<meta property="og:description" content="Readest has your reading days, your pages and how each book ended in one backup file. Where to find it, and how to turn 2026 into an old sea chart with an island for every book. Free, and nothing is uploaded.">
+<meta property="og:image" content="https://wesleysmyth.github.io/portolan.koplugin/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Your Readest year as a sea chart</h1>
+    <p>Readest writes down when you read which page. This page takes its backup file and draws your year as an old sea chart, with an island for every book.</p>
+  </header>
+
+  <figure id="chart">
+    <img id="paper" src="chart.webp" width="1080" height="1440" alt="A sea chart titled A chart of the books read in 2026: islands named after classics with small tents along dotted lines, the coast of Ulysses drawn only in part with a flag where the reader stopped, a compass rose, a whale, a sea serpent, and a ship at Jane Eyre">
+    <figcaption>A made-up sample. Every book is an island, a small tent is a day of reading, a large red one a week, and a cross means finished. The flag at Ulysses shows how far somebody came.</figcaption>
+  </figure>
+
+  <section id="open">
+    <h2>How to get the file</h2>
+    <ol>
+      <li>In the library of Readest, open the settings menu, then <i>Advanced Settings</i> and <i>Backup &amp; Restore</i>.</li>
+      <li>Newer versions ask what to put in: <i>Library</i> is enough. In any case leave the account credentials out.</li>
+      <li>Press <i>Create Backup</i>. The file is called <code>readest-backup</code> with the date and ends in <code>.zip</code>. It holds your books, too, so it can be large.</li>
+      <li>In Portolan, press <i>Open your list of books</i> and choose that file. You don’t have to unpack it.</li>
+    </ol>
+    <p><a class="main" href="../">Open Portolan</a></p>
+
+    <h2>What the chart knows</h2>
+    <p>The days on which you read, how many pages a book has in Readest, and how far you got. The pages are those that Readest counts, so they can differ from the printed book. You can change them in the list.</p>
+    <p>A book gets its cross when you marked it as finished or got past nine tenths of it. One that is <i>On hold</i> has only the part of its coast that you saw.</p>
+    <p>Readest writes down your reading days since June 2026. What you read before has no tents, and a finished book without any days stands in the year in which you marked it. If nobody knows the year, Portolan asks you.</p>
+    <p>The days are in the backup since version 0.12.12 of October 2026. If yours is older, update Readest first. An audiobook has no pages, so an hour of it counts as thirty, and it gets an island once it is marked as finished.</p>
+    <h2>Is that safe?</h2>
+    <p>The file is read in your browser and not sent anywhere. Portolan opens only two lists in it, <code>library.json</code> and <code>statistics.json</code>. It doesn’t open your books, your settings or your notes.</p>
+    <h2>In KOReader</h2>
+    <p>If you also read in KOReader, there is <a href="https://github.com/wesleysmyth/portolan.koplugin">a plugin</a> that draws the chart on the e-reader, also as the sleep screen.</p>
+    <h2>Another reader?</h2>
+    <p>There are also guides for <a href="../goodreads/">Goodreads</a>, <a href="../storygraph/">StoryGraph</a>, <a href="../kindle/">Kindle</a>, <a href="../kobo/">Kobo</a>, <a href="../libby/">Libby</a>, <a href="../bookorbit/">BookOrbit</a> and the <a href="../xteink/">Xteink X4</a>. <a href="../">Portolan</a> also reads Hardcover, BookWyrm, LibraryThing, Openreads and KOReader, or you type your books.</p>
+    <p>Free and <a href="https://github.com/wesleysmyth/portolan.koplugin">open source</a>, made with Claude, which wrote most of the code. Not made by Readest and not connected with it.</p>
+  </section>
+</main>
+</body>
+</html>

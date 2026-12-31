@@ -70,12 +70,12 @@ function booksOf(sessions, finished = [], library = [], documents = []) {
 }
 
 // Both return { years: Map(year -> books in the order of reading), undated } like booksFrom in lists.js.
-export async function booksFromKindle(bytes) {
+export async function booksFromKindle(file) {
   try {
-    const files = [...filesIn(bytes)], tables = async (kind) => (await Promise.all(files.filter(([name]) => kind.test(name)).map(async ([, unpack]) => rowsOf(textOf(await unpack()))))).flat();
+    const files = [...await filesIn(file)], tables = async (kind) => (await Promise.all(files.filter(([name]) => kind.test(name)).map(async ([, unpack]) => rowsOf(textOf(await unpack()))))).flat();
     if (!files.some(([name]) => SESSIONS.test(name))) throw new Told("There is no reading history of a Kindle in this zip file. Amazon sends it when you choose “Kindle” in the request for your data. An Excel file has to be saved as CSV first.");
     return booksOf(...await Promise.all([SESSIONS, FINISHED, LIBRARY, DOCUMENTS].map(tables)));
-  } catch (e) { throw e instanceof Told ? e : new Error("This zip file is damaged or was downloaded only in part. If you can unpack it, open the table Kindle.reading-insights-sessions_with_adjustments.csv in it instead."); }
+  } catch (e) { throw e instanceof Told ? e : new Error("This zip file is damaged or was downloaded only in part. If it came from Amazon and you can unpack it, open the table Kindle.reading-insights-sessions_with_adjustments.csv in it instead."); }
 }
 export function booksFromSessions(text) { // the one table that has to be there. null if it is another file
   return /^[^\r\n]*\btotal_reading_milliseconds\b/.test(text) ? booksOf(rowsOf(text)) : null;

@@ -1,6 +1,6 @@
 # The web page of Portolan
 
-https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads, StoryGraph, Libby, BookOrbit, Hardcover, BookWyrm, LibraryThing or Openreads, the history that Amazon sends for a Kindle, the database of a Kobo, the history of an Xteink with CrossPoint or Licorice, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
+https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads, StoryGraph, Libby, BookOrbit, Hardcover, BookWyrm, LibraryThing or Openreads, the history that Amazon sends for a Kindle, the database of a Kobo, the history of an Xteink with CrossPoint or Licorice, the backup of Readest, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
 
 Plain files, no build step and no packages:
 
@@ -10,6 +10,7 @@ Plain files, no build step and no packages:
 - `lists.js`: reads exports, packs a list into a link
 - `hardcover.js`: reads a library from Hardcover's API after a sign-in there. The button stays hidden as long as `HARDCOVER` in `page.js` is empty
 - `database.js`: reads tables of a SQLite file
+- `readest.js`: reads a backup of [Readest](https://github.com/readest/readest): the status of each book and the time spent on each page, which it keeps as KOReader does, so `statistics.js` makes the years. Written after the source code of version 0.12.36, and checked with a made-up library packed with zip.js, as Readest does it on the web. Not yet tried with the backup of a real one
 - `statistics.js`: reads KOReader's `statistics.sqlite3`
 - `kobo.js`: reads `KoboReader.sqlite`, the database of a Kobo without KOReader. It opens the tables `content` and `Event`, not the one with the login. Checked against two real databases from 2016 whose books had been deleted, and against what others wrote about newer ones. If your chart looks wrong, please [tell me](https://github.com/wesleysmyth/portolan.koplugin/issues), but don't attach the file: your login is in it
 - `zip.js`: opens single files in a zip file
@@ -20,7 +21,7 @@ Plain files, no build step and no packages:
 - `licorice.js`: reads the link that our app for [Licorice](https://www.xteink.com), Xteink's own system, shows as a code and writes into a file: titles, authors, minutes and days
 - `xteink/app/`: that app. `xteink/portolan.xtapp` is the same, packed with `xtpack.py` of [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) (MIT). It ran on an emulated X4 Classic with Licorice 20261124. A test copy that counts each second as twenty handed over a book that was opened there. Not yet seen on a real reader
 - `bmp.js`: writes the sleep picture for CrossPoint, in the four greys of the panel. Checked with CrossPoint’s own code for opening pictures, and point for point on the screens of an emulated X3 and X4. Xteink’s own system Licorice shows it as well, on an emulated X4 Classic. Not yet seen on a real reader
-- `bookorbit/`, `goodreads/`, `kindle/`, `kobo/`, `libby/`, `storygraph/`: guides for people who look for their year in review. No scripts in them. Their titles name the year, so they need a new one each December
+- `bookorbit/`, `goodreads/`, `kindle/`, `kobo/`, `libby/`, `readest/`, `storygraph/`: guides for people who look for their year in review. No scripts in them. Their titles name the year, so they need a new one each December
 - `xteink/`: a guide to the sleep picture
 - `public-domain-2027/`: 17 books of 1931 as a chart, with links over the islands. Drawn with the same engine, no scripts in it
 - `picture.js`: puts drawing and letters together
@@ -32,7 +33,7 @@ The content security policy in `index.html` lets the page talk to Hardcover's AP
 Run it with `python3 -m http.server` in this folder. Tests:
 
 ```
-node --test test/bmp.mjs test/bookorbit.mjs test/crosspoint.mjs test/emblems.mjs test/hardcover.mjs test/kindle.mjs test/kinds.mjs test/kobo.mjs test/libby.mjs test/licorice.mjs test/lists.mjs test/statistics.mjs
+node --test test/bmp.mjs test/bookorbit.mjs test/crosspoint.mjs test/emblems.mjs test/hardcover.mjs test/kindle.mjs test/kinds.mjs test/kobo.mjs test/libby.mjs test/licorice.mjs test/lists.mjs test/readest.mjs test/statistics.mjs
 ```
 
 The app has tests of its own. They need Lua, best 5.5 built with `-DLUA_32BITS=1` like the one on the reader, and are left out without it:

@@ -10,6 +10,7 @@ import { booksFromLibby } from "./libby.js";
 import { booksFromLicorice } from "./licorice.js";
 import { booksFrom, clean, fillYears, frontYear, join, pack, same, textOf, unpack } from "./lists.js";
 import { fontsFor, paint, PAPERS, readable } from "./picture.js";
+import { booksFromReadest } from "./readest.js";
 import { booksFromStatistics } from "./statistics.js";
 import { isZip } from "./zip.js";
 
@@ -156,13 +157,18 @@ async function openFile(file) {
   if (!file) return;
   const before = orbit; orbit = {};
   try {
-    if (file.size > 3e8) throw new Error("This file is too large to be a list of books.");
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const zipped = isZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
+    if (!zipped && file.size > 3e8) throw new Error("This file is too large to be a list of books.");
+    const bytes = zipped ? null : new Uint8Array(await file.arrayBuffer());
     say("Reading the file …");
     await new Promise((go) => setTimeout(go, 30)); // a large library takes some seconds
-    if (isDatabase(bytes) && isKobo(bytes)) take(booksFromKobo(bytes), "on this Kobo", " A small empty tent is a day of reading, a large filled one a week. A Kobo counts words, not pages, so the pages are an estimate.", "No book on this Kobo was read yet.");
+    if (zipped) {
+      const backup = await booksFromReadest(file);
+      if (backup) take(backup, "in this backup", (backup.days ? " A small empty tent is a day of reading, a large filled one a week." : " This backup has no reading days. Readest puts them in since version 0.12.12.") + " A book counts as finished when you marked it so or got past nine tenths of it. If that is wrong, change it in the list.", "No book in this backup was open for ten minutes or marked as finished yet.");
+      else take(await booksFromKindle(file), "in this Kindle history", FROM_KINDLE, NOTHING_ON_KINDLE);
+    }
+    else if (isDatabase(bytes) && isKobo(bytes)) take(booksFromKobo(bytes), "on this Kobo", " A small empty tent is a day of reading, a large filled one a week. A Kobo counts words, not pages, so the pages are an estimate.", "No book on this Kobo was read yet.");
     else if (isDatabase(bytes)) take(booksFromStatistics(bytes), "in these statistics", " A small empty tent is a day of reading, a large filled one a week. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list.", "No book in these statistics was open for ten minutes yet.");
-    else if (isZip(bytes)) take(await booksFromKindle(bytes), "in this Kindle history", FROM_KINDLE, NOTHING_ON_KINDLE);
     else {
       const text = textOf(bytes), kind = fileOfBookOrbit(text), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text), history = booksFromCrossPoint(text, Date.now() / 1000), reader = booksFromLicorice(text, Date.now() / 1000);
       if (kind) {

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src https://api.hardcover.app; form-action 'none'; base-uri 'none'">
 <title>Portolan: your reading year as an old sea chart</title>
-<meta name="description" content="Turn the books you read this year into an old sea chart, each book an island. Free, no account. Your list stays in your browser. Reads your Kindle, Kobo, KOReader, CrossPoint, and the exports of Goodreads, StoryGraph, Libby, BookOrbit, Hardcover, BookWyrm, LibraryThing and Openreads.">
+<meta name="description" content="Turn the books you read this year into an old sea chart, each book an island. Free, no account. Your list stays in your browser. Reads your Kindle, Kobo, KOReader, Readest, CrossPoint, and the exports of Goodreads, StoryGraph, Libby, BookOrbit, Hardcover, BookWyrm, LibraryThing and Openreads.">
 <link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/">
@@ -44,7 +44,7 @@
     <button type="button" id="pick" class="main">Open your list of books</button>
     <button type="button" id="connect" class="hardcover" hidden>Connect Hardcover</button>
     <input type="file" id="file" hidden>
-    <p id="said" role="status">It can come from Goodreads, StoryGraph, Libby, a Kindle, a Kobo, BookOrbit, Hardcover, BookWyrm, LibraryThing, Openreads, KOReader or CrossPoint. Or change the list below, that is somebody who only reads classics.</p>
+    <p id="said" role="status">It can come from Goodreads, StoryGraph, Libby, a Kindle, a Kobo, BookOrbit, Hardcover, BookWyrm, LibraryThing, Openreads, KOReader, Readest or CrossPoint. Or change the list below, that is somebody who only reads classics.</p>
     <details id="undated" hidden>
       <summary></summary>
       <p>The file has no date for these. Goodreads sometimes leaves it out. Press + to put a book into <select id="into" aria-label="The year for books without a date"></select></p>
@@ -57,6 +57,7 @@
       <p><b>Libby:</b> tap <i>Shelf</i>, then <i>Timeline</i>, then <i>Actions</i> and <i>Export Timeline</i>, and choose <i>Spreadsheet</i>. That works on the phone, too. Libby knows what you borrowed, not what you finished, so take out the books you didn’t read. It has no page counts (<a href="libby/">step by step</a>).</p>
       <p><b>Kindle:</b> open <a href="https://www.amazon.com/hz/privacy-central/data-requests/preview.html" rel="noopener">Request your data</a> at Amazon, choose <i>Kindle</i>, and confirm it in the email you get. After some days Amazon sends a link to <code>Kindle.zip</code>. Open that file here as it is (<a href="kindle/">step by step</a>). It knows your real reading days, so the way through a book gets its tents. It has no page counts, so more hours make more land. The file also holds much else about your Kindle: this page opens only the tables about books, and nothing in it leaves your browser.</p>
       <p><b>Kobo:</b> connect it to a computer and open the file <code>KoboReader.sqlite</code> in its folder <code>.kobo</code>. The folder is hidden. In the window that asks for the file, a Mac shows it after <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>.</kbd>, and in Windows you can type <code>.kobo</code> as the file name (<a href="kobo/">step by step</a>). The Kobo knows your real reading days, so the way through a book gets its tents. The file also holds the login of your Kobo: this page doesn’t open that part, and nothing in the file leaves your browser.</p>
+      <p><b>Readest:</b> in the library, open the settings menu, <i>Advanced Settings</i>, <i>Backup &amp; Restore</i> and press <i>Create Backup</i>. Since version 0.12.12 your reading days are in it. Open the file here as it is: only its lists are read, not your books (<a href="readest/">step by step</a>).</p>
       <p><b>BookOrbit:</b> open <i>History</i>, choose <i>All time</i>, press <i>Export</i> and take <i>CSV</i>. Then do the same in <i>Timeline</i>, which there is since version 3.14.0. Open one file here and then the other: the history knows the pages, the timeline your reading days on all devices, so the way through a book gets its tents (<a href="bookorbit/">step by step</a>).</p>
       <p><b>Hardcover:</b> open <a href="https://hardcover.app/account/exports" rel="noopener">Exports</a> in your account and take the CSV export.</p>
       <p><b>BookWyrm:</b> open the settings and choose <i>Export Book List</i>.</p>

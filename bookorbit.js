@@ -7,7 +7,7 @@ import { dateOf, parseCsv } from "./lists.js";
 import { tidy } from "./statistics.js";
 
 const FILES = { history: ["finished_on", "read_number", "outcome"], timeline: ["duration_seconds", "end_progress", "session_id"] };
-const HEARD = 0.6; // 150 words a minute, and 250 for who reads
+export const HEARD = 0.6; // 150 words a minute, and 250 for who reads
 const WORTH_A_REREAD = 3600; // seconds. Who only looks something up in a finished book is done sooner
 const STATUS = { abandoned: "abandoned", skimmed: "paused" }; // BookOrbit counts neither as a finished book
 
