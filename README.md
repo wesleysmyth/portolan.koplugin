@@ -1,6 +1,20 @@
-# The web page of Portolan
+# Portolan, the web page
 
-https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads, StoryGraph, Libby, BookOrbit, Hardcover, BookWyrm, LibraryThing or Openreads, the history that Amazon sends for a Kindle, the database of a Kobo, the history of an Xteink with CrossPoint or Licorice, the backup of Readest, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
+**Your reading year as an old sea chart.** Every book is an island, and more pages make more land.
+
+[![A made-up year of classics as a sea chart: nine islands with mountains, woods and dotted routes, a ship, a whale, a sea serpent and a compass rose](social.png)](https://wesleysmyth.github.io/portolan.koplugin/)
+
+**[Draw your own chart](https://wesleysmyth.github.io/portolan.koplugin/)** in the browser. It is free, needs no account, and your files are read on your own device and not sent anywhere. Type your books, or open one of these:
+
+- the export of [Goodreads](https://wesleysmyth.github.io/portolan.koplugin/goodreads/), [StoryGraph](https://wesleysmyth.github.io/portolan.koplugin/storygraph/), [Libby](https://wesleysmyth.github.io/portolan.koplugin/libby/), [BookOrbit](https://wesleysmyth.github.io/portolan.koplugin/bookorbit/), Hardcover, BookWyrm, LibraryThing or Openreads
+- the reading history that Amazon sends for a [Kindle](https://wesleysmyth.github.io/portolan.koplugin/kindle/), or the database of a [Kobo](https://wesleysmyth.github.io/portolan.koplugin/kobo/)
+- the backup of [Readest](https://wesleysmyth.github.io/portolan.koplugin/readest/), the reading statistics of KOReader, or the history of an [Xteink](https://wesleysmyth.github.io/portolan.koplugin/xteink/) with CrossPoint or Licorice
+
+**Do you read with KOReader?** Then your e-reader can draw the chart itself and show it while it sleeps: [the plugin](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch, with a photo of it on a Kobo.
+
+This branch, `gh-pages`, is the source of the web page.
+
+## The files
 
 Plain files, no build step and no packages:
 
@@ -29,6 +43,8 @@ Plain files, no build step and no packages:
 - the `.txt` file with the long name: tells search engines that announcements of this page come from its owner ([IndexNow](https://www.indexnow.org/documentation)). It is no secret
 
 The content security policy in `index.html` lets the page talk to Hardcover's API and to nobody else.
+
+## Run and test it
 
 Run it with `python3 -m http.server` in this folder. Tests:
 
