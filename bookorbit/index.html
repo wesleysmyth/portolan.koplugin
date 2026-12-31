@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<title>BookOrbit year in review 2026: your reading year as a sea chart</title>
+<meta name="description" content="BookOrbit exports your reading history and every reading session. How to get the two files, and how to turn 2026 into an old sea chart with an island for every book. Free, and nothing is uploaded.">
+<link rel="canonical" href="https://wesleysmyth.github.io/portolan.koplugin/bookorbit/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://wesleysmyth.github.io/portolan.koplugin/bookorbit/">
+<meta property="og:title" content="Your BookOrbit year as a sea chart">
+<meta property="og:description" content="BookOrbit exports your reading history and every reading session. How to get the two files, and how to turn 2026 into an old sea chart with an island for every book. Free, and nothing is uploaded.">
+<meta property="og:image" content="https://wesleysmyth.github.io/portolan.koplugin/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Your BookOrbit year as a sea chart</h1>
+    <p>BookOrbit gathers what you read in the browser, on your phone, on a Kobo and in KOReader. This page takes the two files it exports and draws your year as an old sea chart, with an island for every book.</p>
+  </header>
+
+  <figure id="chart">
+    <img id="paper" src="chart.webp" width="1080" height="1440" alt="A sea chart titled A chart of the books read in 2026: islands named after classics with small tents along dotted lines, two islands called Persuasion, the wreck of Ulysses, a compass rose, a whale, a sea serpent, and a ship at Jane Eyre">
+    <figcaption>A made-up sample. Every book is an island, a small tent is a day of reading, a large red one a week, and a cross means finished. Persuasion was read twice.</figcaption>
+  </figure>
+
+  <section id="open">
+    <h2>How to get the two files</h2>
+    <ol>
+      <li>Open <i>History</i> in BookOrbit and choose <i>All time</i> at the top. Above the list, turn on <i>Skimmed</i> and <i>Abandoned</i>, too. Without them Portolan takes such books for ones that you are still reading.</li>
+      <li>Press <i>Export</i>, choose <i>CSV</i> and download the file. Markdown is chosen at first, and Portolan can’t read that one.</li>
+      <li>Open <i>Timeline</i>, press <i>Export</i> and take <i>CSV</i> there, too. BookOrbit has the timeline since version 3.14.0 of December 2026.</li>
+      <li>In Portolan, press <i>Open your list of books</i> and choose one of the files. Then press it again and choose the other.</li>
+    </ol>
+    <p><a class="main" href="../">Open Portolan</a></p>
+
+    <h2>What the chart knows</h2>
+    <p>The history knows the pages and how a book ended. The timeline knows the days, on whatever device you read, so the way through a book gets its tents. One of the files is enough for a chart, but only both together have everything.</p>
+    <p>A finished book gets a cross and an abandoned one becomes a wreck. A skimmed book gets neither. If you read a book twice, it has two islands of the same shape, each with its own days. An ebook and its audiobook that you read side by side are one island if they have the same title and author.</p>
+    <p>The timeline has no page counts, and what you are reading now is only in there. So the size of such a book is a guess from your hours and from how far you got: fifty pages for an hour of reading, thirty for an hour of listening. You can type in the right number.</p>
+    <h2>Is that safe?</h2>
+    <p>Both files are read in your browser and not sent anywhere. Portolan doesn’t ask for the address of your server or for a password, and it doesn’t use your ratings.</p>
+    <h2>In KOReader itself</h2>
+    <p>If you read in KOReader, there is <a href="https://github.com/wesleysmyth/portolan.koplugin">a plugin</a> that draws the chart on the e-reader, also as the sleep screen. It works from KOReader’s own statistics, so it doesn’t know what you read elsewhere.</p>
+    <h2>Another reader?</h2>
+    <p>There are also guides for <a href="../goodreads/">Goodreads</a>, <a href="../storygraph/">StoryGraph</a>, <a href="../kindle/">Kindle</a>, <a href="../kobo/">Kobo</a>, <a href="../libby/">Libby</a> and the <a href="../xteink/">Xteink X4</a>. <a href="../">Portolan</a> also reads Hardcover, BookWyrm, LibraryThing, Openreads and KOReader, or you type your books.</p>
+    <p>Free and <a href="https://github.com/wesleysmyth/portolan.koplugin">open source</a>, made with Claude, which wrote most of the code. Not made by BookOrbit and not connected with it.</p>
+  </section>
+</main>
+</body>
+</html>

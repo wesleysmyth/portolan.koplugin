@@ -29,11 +29,14 @@ function authorIn(path, title) { // from "Title - Author" or "Author - Title"
   return "";
 }
 
-const sum = (list) => list.reduce((all, s) => all + s.secs, 0);
-function bookOf(all) {
+export const sum = (list) => list.reduce((all, s) => all + s.secs, 0);
+export function daysOf(all) { // on which somebody read, and didn't only open the book
   const spent = new Map();
   for (const s of all) spent.set(s.day, (spent.get(s.day) || 0) + s.secs);
-  const read = all.filter((s) => spent.get(s.day) >= WORTH_A_DAY);
+  return [...spent.keys()].filter((day) => spent.get(day) >= WORTH_A_DAY);
+}
+export function bookOf(all) { // from sessions in the order of reading. null if there is not enough of them
+  const days = daysOf(all), read = all.filter((s) => days.includes(s.day));
   if (sum(read) < WORTH_A_MAP) return null;
   const far = Math.max(...read.map((s) => s.to)), once = read.slice(0, read.findIndex((s) => s.to === far) + 1), done = far >= FAR_ENOUGH;
   const seen = done && sum(read) <= 1.5 * sum(once) ? once : read; // who looks something up later has not read it again

@@ -1,4 +1,5 @@
 import { bmpOf } from "./bmp.js";
+import { booksFromBookOrbit, fileOfBookOrbit } from "./bookorbit.js";
 import { booksFromCrossPoint } from "./crosspoint.js";
 import { isDatabase } from "./database.js";
 import { arrive, leave } from "./hardcover.js";
@@ -27,7 +28,7 @@ const SIZES = { portrait: ["Portrait, 3:4", 1680, 2240], square: ["Square", 1800
   x4: ["Xteink X4 (CrossPoint, Licorice)", 480, 800, `With CrossPoint ${CUSTOM} With Licorice open the file on the reader, press Select and choose <i>Set as lock screen</i>.`],
   x3: ["Xteink X3 (CrossPoint)", 528, 792, `On the reader ${CUSTOM}`] }; // with a last sentence: a sleep picture for a panel with four greys, and what to do on the reader
 
-let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false, days = null, undated = [], theirs = new Map(); // days: only from a link; undated: books that wait for a year; theirs: the years as a reader with Licorice gave them last time
+let year = CLASSICS.year, books = structuredClone(CLASSICS.books), years = null, paper = "parchment", size = "portrait", guest = false, days = null, undated = [], theirs = new Map(), orbit = {}; // orbit: the files of BookOrbit, of which the second completes the first; days: only from a link; undated: books that wait for a year; theirs: the years as a reader with Licorice gave them last time
 
 // ---- the chart ----
 let turn = 0, made = {}; // for what the picture on the screen was painted
@@ -153,6 +154,7 @@ function fromReader() { // the link in the app's code
 }
 async function openFile(file) {
   if (!file) return;
+  const before = orbit; orbit = {};
   try {
     if (file.size > 3e8) throw new Error("This file is too large to be a list of books.");
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -162,14 +164,19 @@ async function openFile(file) {
     else if (isDatabase(bytes)) take(booksFromStatistics(bytes), "in these statistics", " A small empty tent is a day of reading, a large filled one a week. A book counts as finished when you have seen nine tenths of its pages. If that is wrong, change it in the list.", "No book in these statistics was open for ten minutes yet.");
     else if (isZip(bytes)) take(await booksFromKindle(bytes), "in this Kindle history", FROM_KINDLE, NOTHING_ON_KINDLE);
     else {
-      const text = textOf(bytes), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text), history = booksFromCrossPoint(text, Date.now() / 1000), reader = booksFromLicorice(text, Date.now() / 1000);
-      if (reader) receive(reader);
+      const text = textOf(bytes), kind = fileOfBookOrbit(text), loans = booksFromLibby(text, Date.now()), sessions = booksFromSessions(text), history = booksFromCrossPoint(text, Date.now() / 1000), reader = booksFromLicorice(text, Date.now() / 1000);
+      if (kind) {
+        orbit = { ...before, [kind]: text };
+        take(booksFromBookOrbit(orbit), "in this export", !orbit.timeline ? " Now open BookOrbit’s timeline as well, and the way through a book gets a tent for each day of reading."
+          : " A small empty tent is a day of reading, a large filled one a week." + (orbit.history ? "" : " The timeline has no page counts, so the size of a book is a guess from your hours. Now open BookOrbit’s history as well, and it is right."), "No book in this export was open for ten minutes yet.");
+      }
+      else if (reader) receive(reader);
       else if (history) take(history, "in this history", " A small empty tent is a day of reading, a large filled one a week. CrossPoint gives no page counts, so the size of a book is a guess from your hours, 50 pages for each. A book counts as finished when you got past nine tenths of it. If that is wrong, change it in the list.", "No book in this history has ten minutes of reading yet.");
       else if (sessions) take(sessions, "in this table", FROM_KINDLE + " This table alone doesn’t say who wrote a book and whether you finished it, so all count as finished. The whole Kindle.zip knows both.", NOTHING_ON_KINDLE);
       else if (loans) take(loans, "in this timeline", " Libby knows what you borrowed, not what you finished, so take out what you didn’t read. It has no page counts, so all islands get the same size until you type them in.", "There is no loan in this Libby timeline. If you had filtered it, export it again without the filter.");
       else take(booksFrom(text, new Date().getFullYear()), "in this file");
     }
-  } catch (e) { say(e.message, true); }
+  } catch (e) { orbit = before; say(e.message, true); } // the list on the screen is still the old one
 }
 async function fromHardcover() {
   const back = location.search;

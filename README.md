@@ -1,6 +1,6 @@
 # The web page of Portolan
 
-https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads, StoryGraph, Libby, Hardcover, BookWyrm, LibraryThing or Openreads, the history that Amazon sends for a Kindle, the database of a Kobo, the history of an Xteink with CrossPoint or Licorice, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
+https://wesleysmyth.github.io/portolan.koplugin/ draws a year of reading as an old sea chart, from a typed list, an export of Goodreads, StoryGraph, Libby, BookOrbit, Hardcover, BookWyrm, LibraryThing or Openreads, the history that Amazon sends for a Kindle, the database of a Kobo, the history of an Xteink with CrossPoint or Licorice, or the reading statistics of KOReader. The [plugin for KOReader](https://github.com/wesleysmyth/portolan.koplugin) is on the `main` branch.
 
 Plain files, no build step and no packages:
 
@@ -15,11 +15,12 @@ Plain files, no build step and no packages:
 - `zip.js`: opens single files in a zip file
 - `kindle.js`: reads the `Kindle.zip` that Amazon sends to people who request their data. It opens the tables with reading sessions, finished books, authors and documents sent to the Kindle, nothing else. Checked against one real table of sessions with an independent program, and against what others wrote about the rest. Nobody has told us yet how a complete one went, so [please do](https://github.com/wesleysmyth/portolan.koplugin/issues), but don't attach the file: it says a lot about you
 - `libby.js`: reads the timeline of the library app Libby. A loan counts as a book on the day it was returned or ran out. Written after one real export and what others wrote about theirs, because Libby doesn't describe the file
+- `bookorbit.js`: reads the history and the timeline that [BookOrbit](https://github.com/bookorbit/bookorbit) exports, one of them or both. Written after its source code, and checked with files that the export code of version 3.14.0 wrote from made-up books. Not yet tried with the files of a real library
 - `crosspoint.js`: reads `reading_sessions.jsonl`, which [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) writes since 2.1.0. Written after its source code. Version 2.1.0 itself wrote the lines of one test, in an emulator. Not yet tried with the file of a real reader
 - `licorice.js`: reads the link that our app for [Licorice](https://www.xteink.com), Xteink's own system, shows as a code and writes into a file: titles, authors, minutes and days
 - `xteink/app/`: that app. `xteink/portolan.xtapp` is the same, packed with `xtpack.py` of [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps) (MIT). It ran on an emulated X4 Classic with Licorice 20261124. A test copy that counts each second as twenty handed over a book that was opened there. Not yet seen on a real reader
 - `bmp.js`: writes the sleep picture for CrossPoint, in the four greys of the panel. Checked with CrossPoint’s own code for opening pictures, and point for point on the screens of an emulated X3 and X4. Xteink’s own system Licorice shows it as well, on an emulated X4 Classic. Not yet seen on a real reader
-- `goodreads/`, `kindle/`, `kobo/`, `libby/`, `storygraph/`: guides for people who look for their year in review. No scripts in them. Their titles name the year, so they need a new one each December
+- `bookorbit/`, `goodreads/`, `kindle/`, `kobo/`, `libby/`, `storygraph/`: guides for people who look for their year in review. No scripts in them. Their titles name the year, so they need a new one each December
 - `xteink/`: a guide to the sleep picture
 - `public-domain-2027/`: 17 books of 1931 as a chart, with links over the islands. Drawn with the same engine, no scripts in it
 - `picture.js`: puts drawing and letters together
@@ -31,7 +32,7 @@ The content security policy in `index.html` lets the page talk to Hardcover's AP
 Run it with `python3 -m http.server` in this folder. Tests:
 
 ```
-node --test test/bmp.mjs test/crosspoint.mjs test/emblems.mjs test/hardcover.mjs test/kindle.mjs test/kinds.mjs test/kobo.mjs test/libby.mjs test/licorice.mjs test/lists.mjs test/statistics.mjs
+node --test test/bmp.mjs test/bookorbit.mjs test/crosspoint.mjs test/emblems.mjs test/hardcover.mjs test/kindle.mjs test/kinds.mjs test/kobo.mjs test/libby.mjs test/licorice.mjs test/lists.mjs test/statistics.mjs
 ```
 
 The app has tests of its own. They need Lua, best 5.5 built with `-DLUA_32BITS=1` like the one on the reader, and are left out without it:

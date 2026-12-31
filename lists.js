@@ -33,7 +33,7 @@ const COLUMNS = { // the names that book sites and apps give them, best first; u
 };
 const GAVE_UP = /^(did.?not.?finish(ed)?|dnf|abandoned|gave.?up|given.?up|unfinished|stopped(.?reading)?)$/i; // a whole shelf name: "unfinished-tales" is something else
 
-function dateOf(text) { // a number that sorts, or 0. Of several dates the last one counts
+export function dateOf(text) { // a number that sorts, or 0. Of several dates the last one counts
   let best = 0;
   for (const m of (text || "").matchAll(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})|(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/g))
     best = Math.max(best, m[1] ? m[1] * 10000 + m[2] * 100 + +m[3] : m[6] * 10000 + (m[4] > 12 ? m[5] * 100 + +m[4] : m[4] * 100 + +m[5]));
