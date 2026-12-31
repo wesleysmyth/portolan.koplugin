@@ -29,6 +29,7 @@ local function wait_until(true_now, most) for _ = 1, (most or 8) * 10 do if true
 local function no_message() local w = top(); return not w.text and not w.timeout end
 local function picture(name) os.execute(("import -window root '%s/pictures/%s.png'"):format(OUT, name)) end
 local function click(x, y) os.execute(("xdotool mousemove %d %d click 1"):format(x, y)); wait(0.6) end
+local function hold(x, y) os.execute(("xdotool mousemove %d %d mousedown 1"):format(x, y)); wait(1.2); os.execute("xdotool mouseup 1"); wait(0.6) end
 local function key(name) os.execute("xdotool key " .. name); wait(0.8) end
 local function read(file) local f = io.open(file, "rb"); if not f then return end; local all = f:read("*a"); f:close(); return all end
 local function show() ui():handleEvent(Event:new("ShowPortolan")); wait(0.4) end
@@ -1027,6 +1028,28 @@ function stories.home()
     local standing, sizes = upvalue(Card.free, "on_screen"), 0
     for _ in pairs(standing) do sizes = sizes + 1 end
     check(standing[newest()] and sizes == 1, "only the card on the screen is drawn again after reading, not each one there ever was", ("%d of %d"):format(sizes, #built))
+
+    if name == "simpleui" then -- it leaves the height to the card, so there is a switch for a page with little else on it
+        write("-- the large chart")
+        local store, home = require("infra/sui_store"), top()
+        store:saveSetting("simpleui_hs_clock_enabled", true)
+        store:saveSetting("simpleui_hs_clock_date", true)
+        require("engines/sui_screen_engine").refreshAllLiveImmediate(false)
+        wait(1.5)
+        local small, _, x, y = newest(), on_screen(newest())
+        hold(x + small.w / 2, y + small.h / 2)
+        check(top() ~= home and not top().map, "holding the chart opens its settings")
+        picture("settings")
+        click(Device.screen:getWidth() / 2, Device.screen:getHeight() * 0.233) -- the first line
+        wait_until(function() return newest().h ~= small.h and shown() end, 20)
+        wait(1.5)
+        picture("ticked")
+        key("Escape")
+        local large, off, _, below = newest(), on_screen(newest())
+        check(large.w == small.w and large.h > small.h * 1.4, "and there is a switch that makes it larger", ("%d x %d, then %d x %d"):format(small.w, small.h, large.w, large.h))
+        check(off < 3 and home._overflow_warn_key == nil, "the whole chart has room below the clock and the date", ("%.2f %% of the points differ, from %s on"):format(off, tostring(below)))
+        picture("large")
+    end
 
     if name == "bookshelf" then -- it has a second place for cards, a menu that is opened and closed
         local Menu, items = require("lib/bookshelf_start_menu"), require("lib/bookshelf_start_menu_model")

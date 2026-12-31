@@ -14,6 +14,7 @@ local Homes = {}
 
 local ID = "portolan_chart"
 local HIGH = 0.56 -- of the width, where a card may choose its height
+local LARGE = "portolan_large_in_simple_ui" -- in KOReader's settings; missing means no
 
 local plugin        -- Portolan as it runs now: KOReader starts plugins again for each book and each return to the files
 local registry, zen -- where the card is known by now
@@ -32,6 +33,12 @@ local function card(w, h, redraw, on_tap)
     return Card:new{ w = w, h = h, redraw = redraw, on_tap = on_tap }
 end
 
+-- Simple UI lets a card be as high as it likes. The large one leaves room for the clock and the date above it.
+local function high_in_simple_ui(w)
+    local high = w * HIGH
+    return G_reader_settings:isTrue(LARGE) and math.max(high, math.min(w, Screen:getHeight() * 0.59)) or high
+end
+
 local function offer_simple_ui()
     local found, theirs = pcall(require, "modules/moduleregistry")
     if not found or type(theirs) ~= "table" or not theirs.register or theirs == registry then return end
@@ -43,12 +50,19 @@ local function offer_simple_ui()
         id = ID, name = _("Portolan: chart of the books read"), category = "stats", enabled_key = ID .. "_enabled", default_on = false,
         has_covers = true, -- it is a picture, and a screen with colours has to refresh it as one
         build = function(w)
-            local built = card(w, w * HIGH, redraw, open_chart)
+            local built = card(w, high_in_simple_ui(w), redraw, open_chart)
             local with_keys, focus = pcall(require, "engines/sui_focus")
             if with_keys and type(focus) == "table" and focus.stop then focus.stop(built, { id = ID, on_select = open_chart }) end
             return built
         end,
-        getHeight = function() return math.floor(Screen:getWidth() * HIGH) end,
+        getHeight = function() return math.floor(high_in_simple_ui(Screen:getWidth())) end,
+        getMenuItems = function(menu)
+            return { {
+                text = _("Large, for a page with little else"), keep_menu_open = true,
+                checked_func = function() return G_reader_settings:isTrue(LARGE) end,
+                callback = function() G_reader_settings:flipNilOrFalse(LARGE); menu.refresh() end,
+            } }
+        end,
         onResume = function(shown) -- the screen comes back as it was
             if not shown.redraw then return false end
             Card.freshen(shown.w, shown.h, source)
@@ -118,7 +132,9 @@ function Homes.menu_lines()
 
 Settings → Home Screen → Edit Home Screen Layout → Page 1 (Home) → Add Module → Statistics → Portolan: chart of the books read
 
-There isn't enough room below “Recent Books”. Remove those with the bin, or tap “Add Page” and put the chart on “Page 2”.]])))
+There isn't enough room below “Recent Books”. Remove those with the bin, or tap “Add Page” and put the chart on “Page 2”.
+
+On a page with little else the chart can be larger: hold it there and tick “Large”.]])))
     add("ZenOS", zen and line_with(_([[This is done in the settings of ZenOS:
 
 Tap the top of the screen, then the ring, then “Home” and “Widgets”.
