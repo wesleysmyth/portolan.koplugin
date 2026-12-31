@@ -1000,6 +1000,46 @@ function stories.home()
     for _ in pairs(standing) do sizes = sizes + 1 end
     check(standing[newest()] and sizes == 1, "only the card on the screen is drawn again after reading, not each one there ever was", ("%d of %d"):format(sizes, #built))
 
+    if name == "bookshelf" then -- it has a second place for cards, a menu that is opened and closed
+        local Menu, items = require("lib/bookshelf_start_menu"), require("lib/bookshelf_start_menu_model")
+        local asked, reload, shelf = 0, Menu._reload, top()
+        Menu._reload = function(...) asked = asked + 1; return reload(...) end
+        items.save{ { id = "sm_portolan", type = "module", module = "portolan_chart" } }
+        local wide = newest().w
+        local function in_menu() for i = #built, 1, -1 do if built[i].w ~= wide then return built[i] end end end -- the shelf below it is built again, too
+        local function open_menu()
+            local old = in_menu()
+            shelf:_openStartMenu(true)
+            wait_until(function() return in_menu() ~= old end)
+            wait(1)
+            return in_menu()
+        end
+        painted_so_far = painted
+        local there = open_menu()
+        check(there and painted == painted_so_far and not standing[there], "where fewer than four books have room there is no chart", ("%d x %d"):format(there.w, there.h))
+        picture("start-menu")
+        click(there.dimen.x + there.w / 2, there.dimen.y + there.h / 2)
+        wait_until(function() return top().map end)
+        check(top().map, "but a tap opens the whole one")
+        key("Escape")
+        if top() ~= shelf then top():_close(); wait(1) end
+
+        require("lib/bookshelf_settings_store").save("start_menu_min_width", 600)
+        there = open_menu()
+        wait_until(function() return type(in_menu().painted) == "table" end, 20)
+        wait(1)
+        there = in_menu()
+        check(type(there.painted) == "table" and standing[there], "a wide menu shows a chart", ("%d x %d"):format(there.w, there.h))
+        picture("wide-menu")
+        top():_close(); wait(1)
+        check(top() == shelf and not standing[there], "and when it closes, its card is forgotten")
+        asked, painted_so_far = 0, painted
+        for _, item in ipairs(menu.portolan.sub_item_table) do if item.text == GENRE then item.callback() end end
+        wait_until(function() return painted > painted_so_far end, 20)
+        wait(1.5)
+        check(painted > painted_so_far and asked == 0, "so a new picture doesn't wake the closed menu", ("%d drawn, %d times asked"):format(painted - painted_so_far, asked))
+    end
+
     write("-- colours, and the night")
     local function count(name) -- red and cyan points on the glass
         picture(name)
