@@ -25,7 +25,7 @@ jobs:
       - name: Get LuaJIT
         run: |
           case "$RUNNER_OS" in
-            Linux) sudo apt-get update -qq && sudo apt-get install -qq -y luajit > /dev/null ;;
+            Linux) for try in 1 2 3; do sudo timeout 150 sh -c 'apt-get update -qq && apt-get install -qq -y luajit > /dev/null' && break; done ;; # it hangs now and then
             macOS) brew install --quiet luajit ;;
             Windows) /c/msys64/usr/bin/pacman -Sy --noconfirm mingw-w64-ucrt-x86_64-luajit && cygpath -w /c/msys64/ucrt64/bin >> "$GITHUB_PATH" ;;
           esac
@@ -88,7 +88,11 @@ jobs:
           echo "$NAME $TAG"
           mkdir "$RUNNER_TEMP/home" && unzip -q home.zip -d "$RUNNER_TEMP/home"
           echo "HOME_SCREEN=$RUNNER_TEMP/home/$NAME" >> "$GITHUB_ENV"
-      - run: sudo apt-get update -qq && sudo apt-get install -qq -y xvfb xdotool imagemagick libsdl2-2.0-0 > /dev/null # SDL2: KOReader before 2026 has none of its own
+      - name: Get a screen, keys and SDL2 (KOReader before 2026 has none of its own)
+        run: | # now and then the package server hangs for as long as one lets it
+          for try in 1 2 3; do
+            sudo timeout 150 sh -c 'apt-get update -qq && apt-get install -qq -y xvfb xdotool imagemagick libsdl2-2.0-0 > /dev/null' && break
+          done
       - name: Play the ${{ matrix.story }} story in it, on ${{ matrix.inch }} inches
         run: |
           mkdir "$RUNNER_TEMP/zip" "$RUNNER_TEMP/out"
