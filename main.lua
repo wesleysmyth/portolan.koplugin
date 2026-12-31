@@ -320,9 +320,17 @@ end
 Portolan.onColorRenderingUpdate = Portolan.changed -- KOReader's switch for colours. Some devices restart right after it
 
 -- For a home screen, see portolan/homes.lua. The names on a card are as large as those on a page, so a small one has room for a few books only: the newest.
-function Portolan:draw_card(w, h, pause)
+local function on_paper(w, h)
     local smaller = math.min(1, PAPER_DPI / Screen:getDPI())
-    local sheets = self:sheets(w * smaller, h * smaller, pause)
+    return w * smaller, h * smaller
+end
+
+-- With fewer than four islands it is no chart any more.
+function Portolan:has_room_on_card(w, h) return Chart.most_books(on_paper(w, h)) >= 4 end
+
+function Portolan:draw_card(w, h, pause)
+    local wide, high = on_paper(w, h)
+    local sheets = self:sheets(wide, high, pause)
     return sheets[1] and Painter.paint(sheets[Logbook.front(sheets)], w, h, pause)
 end
 

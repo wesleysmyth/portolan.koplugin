@@ -19,7 +19,7 @@ local _ = require("gettext")
 
 local Card = InputContainer:extend{
     w = nil, h = nil,
-    redraw = nil,  -- function(): the home screen draws this card again. Nothing for a sample in a list of cards
+    redraw = nil,  -- function(): the home screen draws this card again. Nothing where there is only a name: in a list of cards, or where a chart has no room
     on_tap = nil,  -- function(), or nothing where the home screen looks after taps
     painted = nil, -- what it has shown last: see Card.last
 }

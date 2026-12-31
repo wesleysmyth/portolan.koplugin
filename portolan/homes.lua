@@ -24,6 +24,7 @@ local function open_chart() plugin:onShowPortolan() end
 
 local function card(w, h, redraw, on_tap)
     w, h = math.floor(w), math.floor(h)
+    if not plugin:has_room_on_card(w, h) then return Card:new{ w = w, h = h, on_tap = on_tap } end -- only a name, for the tap
     Card.freshen(w, h, source)
     return Card:new{ w = w, h = h, redraw = redraw, on_tap = on_tap }
 end
@@ -46,6 +47,7 @@ local function offer_simple_ui()
         end,
         getHeight = function() return math.floor(Screen:getWidth() * HIGH) end,
         onResume = function(shown) -- the screen comes back as it was
+            if not shown.redraw then return false end
             Card.freshen(shown.w, shown.h, source)
             return shown.painted ~= Card.last(shown.w, shown.h)
         end,
