@@ -67,17 +67,17 @@ This works where KOReader has a sleep screen of its own: Kobo, Kindle (without a
 
 ## On your home screen
 
-If your KOReader starts with [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin), [Simple UI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) or [ZenOS](https://github.com/xZenLabs/zen-os), the chart can be a card there. It fits itself to the place you give it, and a tap opens the whole chart.
+If your KOReader starts with [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin), [Simple UI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) or [ZenOS](https://github.com/xZenLabs/zen-os), the chart can be a card there. It fits itself to the place you give it, and a small one shows only your newest books. Tap it to open the whole chart, or move to it with the arrow keys and press Enter.
 
 <img src="docs/home-zenos.png" width="49%" alt="The home page of ZenOS: the time, the date and below them the sample chart of 2026 with fifteen islands, a whale, a sea serpent and a compass rose"> <img src="docs/home-bookshelf.png" width="49%" alt="The home screen of Bookshelf: the book being read, and below it a wide, low chart that stands on a wooden shelf like a picture, with five islands">
 
 | Home screen | Where to add the card |
 |---|---|
-| Bookshelf | Hold a module, or the space between two of them, tap **Add** and choose **Chart of the books read** |
-| Simple UI | **Settings → Home Screen → Edit Home Screen Layout** |
-| ZenOS | **Zen Settings > Home > Widgets** |
+| Bookshelf | Hold the button of the **Home** shelf, tap **Modules: Add to this shelf…**, choose **Chart of the books read** and tap **Done**. If there are modules on the shelf already, the line says how many, and **Add** comes after it |
+| Simple UI | **Settings → Home Screen → Edit Home Screen Layout → Page 1 (Home) → Add Module → Statistics → Portolan: chart of the books read** |
+| ZenOS | **Zen Settings > Home > Widgets**. The page is full at first, so untick **Book strip** or **Featured book**, then tick **Portolan: chart of the books read** |
 
-The card is drawn in the background after you have read, and kept, so your home screen doesn't wait for it. Tried with Bookshelf 7.0.2, Simple UI 3.2.1 and ZenOS 4.4.2.
+The card is drawn in the background after you have read, and kept, so your home screen doesn't wait for it. It is tested automatically with Bookshelf 7.0.2, Simple UI 3.2.1 and ZenOS 4.4.2. The ways through the menus are read from their code, so [tell me](https://github.com/wesleysmyth/portolan.koplugin/issues/new) if one is wrong.
 
 ## Good to know
 
