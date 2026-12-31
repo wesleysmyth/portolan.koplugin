@@ -55,7 +55,7 @@ The genre comes from the keywords in the book's file, in English, German, French
 
 **By hand:** download `portolan.koplugin.zip` from the [latest release](https://github.com/wesleysmyth/portolan.koplugin/releases/latest), unpack it, copy the folder `portolan.koplugin` into `koreader/plugins/` on your device and restart KOReader.
 
-Then open the menu with the tools (the crossed screwdriver and wrench) and choose **Portolan: chart of the books read**. You can also put it on a gesture: the action is under *General*.
+Then open the menu with the tools (the crossed screwdriver and wrench) and choose **Portolan: chart of the books read**. In ZenOS the tools are under the ring at the top, in **KOReader**. You can also put it on a gesture: the action is under *General*.
 
 No books yet? **Show a sample chart** draws the picture above.
 
