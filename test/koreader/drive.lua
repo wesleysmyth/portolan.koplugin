@@ -153,10 +153,13 @@ local function books_on(map) -- in the order of the islands
     return table.concat(titles, ", ")
 end
 
+-- Yesterday, but on January 1 that is another year, with a chart of its own.
+local function lately() return math.max(os.time() - 90000, os.time{ year = tonumber(os.date("%Y")), month = 1, day = 1, hour = 0 }) end
+
 local function more_books_this_year()
     for i = 1, 3 do
         database(function(conn) conn:exec(("INSERT INTO book (id, title, authors, pages, total_read_pages, md5) VALUES (%d, 'Book %d', 'Someone', 300, 290, 'x%d')"):format(200 + i, i, i)) end)
-        add_reading(200 + i, 5, os.time() - 90000 + i, 700)
+        add_reading(200 + i, 5, lately() + i, 700)
     end
 end
 
