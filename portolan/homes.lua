@@ -14,7 +14,6 @@ local HIGH = 0.56 -- of the width, where a card may choose its height
 
 local plugin        -- Portolan as it runs now: KOReader starts plugins again for each book and each return to the files
 local registry, zen -- where the card is known by now
-local seen = {}     -- the cards that were built since KOReader was started: { w, h, who, redraw }
 
 local source = {
     mark = function() return plugin:card_mark() end,
@@ -23,11 +22,10 @@ local source = {
 
 local function open_chart() plugin:onShowPortolan() end
 
-local function card(who, w, h, redraw, on_tap)
+local function card(w, h, redraw, on_tap)
     w, h = math.floor(w), math.floor(h)
-    seen[who .. w .. "x" .. h] = { w = w, h = h, who = who, redraw = redraw }
-    Card.freshen(w, h, who, source, redraw)
-    return Card:new{ w = w, h = h, picture = Card.last(w, h), on_tap = on_tap }
+    Card.freshen(w, h, source)
+    return Card:new{ w = w, h = h, redraw = redraw, on_tap = on_tap }
 end
 
 local function offer_simple_ui()
@@ -40,9 +38,17 @@ local function offer_simple_ui()
     theirs.register{
         id = ID, name = _("Portolan: chart of the books read"), category = "stats", enabled_key = ID .. "_enabled", default_on = false,
         has_covers = true, -- it is a picture, and a screen with colours has to refresh it as one
-        build = function(w) return card("Simple UI", w, w * HIGH, redraw, open_chart) end,
+        build = function(w)
+            local built = card(w, w * HIGH, redraw, open_chart)
+            local with_keys, focus = pcall(require, "engines/sui_focus")
+            if with_keys and type(focus) == "table" and focus.stop then focus.stop(built, { id = ID, on_select = open_chart }) end
+            return built
+        end,
         getHeight = function() return math.floor(Screen:getWidth() * HIGH) end,
-        onResume = function(shown) return shown.picture ~= Card.last(shown.w, shown.h) and "rebuild" end, -- the screen comes back as it was
+        onResume = function(shown) -- the screen comes back as it was
+            Card.freshen(shown.w, shown.h, source)
+            return shown.painted ~= Card.last(shown.w, shown.h)
+        end,
     }
     registry = theirs
 end
@@ -50,9 +56,11 @@ end
 local function offer_zen()
     local register = rawget(_G, "__ZENOS_REGISTER_HOME_ITEM") or rawget(_G, "__ZEN_UI_REGISTER_HOME_ITEM")
     if not register or register == zen then return end
-    local function add()
-        register(ID, function(ctx) return card("ZenOS", ctx.width, ctx.height, zen and add, open_chart) end, -- being registered again is what makes it draw its page again
-            { label = _("Portolan: chart of the books read"), size = "l" })
+    local function add() -- being registered again is what makes it draw its page again
+        register(ID, function(ctx)
+            if ctx.setWidgetActions then ctx.setWidgetActions{ activate = open_chart } end -- for keys
+            return card(ctx.width, ctx.height, add, open_chart)
+        end, { label = _("Portolan: chart of the books read"), size = "l" })
     end
     zen = register
     add()
@@ -66,8 +74,8 @@ function Homes.bookshelf()
         available = function() return plugin ~= nil end,
         render = function(ctx)
             local w, h = ctx.width, ctx.height or math.min(ctx.width * HIGH, ctx.max_height or math.huge)
-            if ctx.preview then return Card:new{ w = math.floor(w), h = math.floor(h), picture = Card.last(math.floor(w), math.floor(h)) } end
-            return card("Bookshelf", w, h, ctx.refresh or function() end)
+            if ctx.preview then return Card:new{ w = math.floor(w), h = math.floor(h) } end
+            return card(w, h, ctx.refresh or function() end)
         end,
         on_tap = open_chart,
     }
@@ -83,8 +91,6 @@ function Homes.offer(portolan)
 end
 
 -- After reading, and after a change to what the chart shows. Not every home screen builds its cards again by itself.
-function Homes.freshen()
-    for _, c in pairs(seen) do Card.freshen(c.w, c.h, c.who, source, c.redraw) end
-end
+function Homes.freshen() Card.freshen_all(source) end
 
 return Homes

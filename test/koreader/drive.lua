@@ -867,6 +867,7 @@ function stories.home()
     Card.new = function(...) local card = new(...); built[#built + 1] = card; return card end
     Painter.paint = function(...) painted = painted + 1; return paint(...) end
     local function newest() return built[#built] end
+    local function shown() return newest() and newest().painted end -- a picture, false without a book
     local emma = write_book("emma", "Emma", "Jane", "Austen", "love_history")
     write_book("kim", "Kim", "Rudyard", "Kipling")
     local name = os.getenv("DRIVE_HOME")
@@ -878,10 +879,10 @@ function stories.home()
     -- Looks for the card's picture on the screen, for some home screens paint a card elsewhere first and don't say where it ends up.
     -- Returns how many points differ there, in percent, and the place.
     local function on_screen(card)
-        if not card.picture then return 100 end
+        if type(card.painted) ~= "table" then return 100 end
         os.execute(("import -window root '%s/now.png'"):format(OUT))
         local screen = load_picture(OUT .. "/now.png")
-        local function other(x, y, px, py) return math.abs(screen:getPixel(x + px, y + py):getColor8().a - card.picture.picture:getPixel(px, py):getColor8().a) > 8 end
+        local function other(x, y, px, py) return math.abs(screen:getPixel(x + px, y + py):getColor8().a - card.painted.picture:getPixel(px, py):getColor8().a) > 8 end
         for y = 0, screen:getHeight() - card.h do for x = 0, screen:getWidth() - card.w do
             local wrong = 0
             for k = 1, 120 do
@@ -903,8 +904,8 @@ function stories.home()
     write("-- before anything was read")
     local ok, err = pcall(PUT_ON[name])
     check(ok, "the card can be put on the home screen", err and tostring(err))
-    wait_until(function() return newest() and newest().picture == false end)
-    check(newest() and newest().picture == false, "without books the card says so", #built .. " built")
+    wait_until(function() return shown() == false end)
+    check(shown() == false, "without books the card says so", #built .. " built")
     wait(1)
     picture("no-books")
 
@@ -912,9 +913,9 @@ function stories.home()
     read_a_book(emma)
     fill_statistics(os.date("%Y"))
     to_home()
-    wait_until(function() return newest() and newest().picture end, 20)
-    local card = newest()
-    check(card.picture, "after the first books it shows a chart", ("%d x %d"):format(card.w, card.h))
+    wait_until(shown, 20)
+    local card, before = newest(), shown()
+    check(before, "after the first books it shows a chart", ("%d x %d"):format(card.w, card.h))
     wait(1.5)
     picture("card")
     local off, at_x, at_y = on_screen(card)
@@ -926,9 +927,13 @@ function stories.home()
     local memory = upvalue(upvalue(Card.last, "kept"), "cards")
     for size in pairs(memory) do memory[size] = nil end -- as after a new start of KOReader
     local again = Card.last(card.w, card.h)
-    check(again and again ~= card.picture and differing(again.picture, card.picture.picture) == 0 and #again.weeks == #card.picture.weeks, "after a new start of KOReader the same picture is there again")
+    check(again and again ~= before and differing(again.picture, before.picture) == 0 and #again.weeks == #before.weeks, "after a new start of KOReader the same picture is there again")
     require("portolan/homes").freshen(); wait(1.5)
     check(painted == painted_so_far, "and isn't drawn a second time")
+    local tries = 0
+    local broken = { mark = function() return "something new" end, draw = function() tries = tries + 1; error("a damaged file") end }
+    for _ = 1, 3 do Card.freshen(60, 40, broken); wait(0.5) end
+    check(Card.last(60, 40) == "failed" and tries == 1, "a chart that can't be drawn says so and isn't tried again and again", tries .. " tried")
 
     write("-- a tap")
     click((at_x or 0) + card.w / 2, (at_y or 0) + card.h / 2)
@@ -954,20 +959,25 @@ function stories.home()
     painted_so_far = painted
     read_a_book(emma)
     to_home()
-    wait_until(function() return painted > painted_so_far and newest().picture ~= card.picture end, 20)
+    wait_until(function() return painted > painted_so_far and shown() and shown() ~= before end, 20)
     wait(1.5)
-    check(newest().picture and newest().picture ~= card.picture and painted == painted_so_far + 1, "there is a new picture, drawn once", ("%d drawn"):format(painted - painted_so_far))
+    check(shown() and shown() ~= before and painted == painted_so_far + 1, "there is a new picture, drawn once", ("%d drawn"):format(painted - painted_so_far))
     picture("more")
 
     write("-- a switch")
-    card, painted_so_far = newest(), painted
+    before, painted_so_far = shown(), painted
     local menu = {}
     ui().portolan:addToMainMenu(menu) -- ZenOS has a menu of its own
     for _, item in ipairs(menu.portolan.sub_item_table) do if item.text == GENRE then item.callback() end end
-    wait_until(function() return newest().picture ~= card.picture end, 20)
+    wait_until(function() return shown() ~= before end, 20)
     wait(1)
-    check(newest().picture ~= card.picture and on_screen(newest()) < 3, "it shows on the card at once", ("%d drawn"):format(painted - painted_so_far))
+    check(shown() ~= before and on_screen(newest()) < 3, "it shows on the card at once", ("%d drawn"):format(painted - painted_so_far))
     picture("genre")
+
+    write("-- the cards that are gone")
+    local standing, sizes = upvalue(Card.free, "on_screen"), 0
+    for _ in pairs(standing) do sizes = sizes + 1 end
+    check(standing[newest()] and sizes == 1, "only the card on the screen is drawn again after reading, not each one there ever was", ("%d of %d"):format(sizes, #built))
 
     write("-- colours, and the night")
     local function count(name) -- red and cyan points on the glass
@@ -981,9 +991,9 @@ function stories.home()
         return red, cyan
     end
     G_reader_settings:makeTrue("color_rendering")
-    card = newest()
+    before = shown()
     UIManager:broadcastEvent(Event:new("ColorRenderingUpdate"))
-    wait_until(function() return newest().picture ~= card.picture end, 20)
+    wait_until(function() return shown() ~= before end, 20)
     wait(1.5)
     local red, cyan = count("colour")
     check(red > 20 and cyan == 0, "the tents of the weeks are red on a screen with colours", ("%d red points, %d cyan"):format(red, cyan))
