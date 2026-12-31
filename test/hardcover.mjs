@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { arrive, booksFromHardcover, leave } from "../hardcover.js";
 import { pack, unpack } from "../lists.js";
 
@@ -102,4 +103,9 @@ test("whoever says no at Hardcover is not told off, and an ordinary visit is non
 test("Hardcover may keep the day of giving up as the end of the reading: still a wreck", () => {
   const { years } = booksFromHardcover([entry(5, "Ulysses", by(["James Joyce"]), 783, [read("2024-01-01", "2024-03-01"), read("2026-02-01", "2026-02-20")])], 2026);
   assert.deepEqual([...years].map(([year, [book]]) => [year, book.status]), [["2024", "complete"], ["2026", "abandoned"]]);
+});
+test("the page says what it does with the library before anybody is sent to Hardcover: their terms (2.1 d) allow the reading only then", () => {
+  const open = readFileSync(new URL("../index.html", import.meta.url), "utf8").match(/<section id="open"[^]*?<details/)[0], note = open.match(/<p class="hardcover" hidden>(.*?)<\/p>/)?.[1] ?? "";
+  assert.match(open, /id="connect" class="hardcover" hidden/); // the same class shows both, so there is no button without the note
+  for (const part of [/may only read/, /which books you read, when and how far/, /in the browser/, /claims no rights/]) assert.match(note, part);
 });
